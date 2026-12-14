@@ -7,8 +7,12 @@
 //                  results are cached for 7 days, three servers are tried in turn, the round is retried once after a
 //                  pause, and Nominatim's search is the last fallback (see nearbyPlaces).
 //   Satellite picture of a place: Esri World Imagery (the same imagery the globe uses when zoomed in).
-// Browsers send the page as the Referer and do not let scripts change the User-Agent, which is how Nominatim
-// identifies browser apps under its usage policy.
+// Every answer goes through one cache (http.ts) with limits that suit each source, so screens that ask for the same
+// thing share one request, and a saved answer can be shown (marked as old) when the network is down.
+// Identification: browsers do not let scripts set the User-Agent; Nominatim and Overpass identify browser apps by
+// the Referer, so they get this site's origin only (never the page path, which can hold a place). Open-Meteo needs
+// neither, so it gets no Referer. Node scripts set their own User-Agent (see scripts/).
+import { cached, peek, POLICIES } from './http';
 
 export class NetworkError extends Error {
   constructor(message = 'You seem to be offline. Live air data needs an internet connection; please try again when you are back online.') {
@@ -19,12 +23,14 @@ export class NetworkError extends Error {
 
 export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
+const ORIGIN_ONLY: RequestInit = { referrerPolicy: 'strict-origin-when-cross-origin' };
+
 async function getJSON<T>(url: string, init: RequestInit = {}, timeoutMs = 12000): Promise<T> {
   if (isOffline()) throw new NetworkError();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    const res = await fetch(url, { referrerPolicy: 'no-referrer', ...init, signal: ctrl.signal });
     if (!res.ok) throw new NetworkError(`The live data service is busy right now (error ${res.status}). Please try again in a moment.`);
     return (await res.json()) as T;
   } catch (e) {
@@ -46,25 +52,49 @@ export interface AirData {
   timezone: string;
 }
 
-export async function fetchAir(lat: number, lng: number, pastDays = 0): Promise<AirData> {
+/** When the answer was fetched, and whether it is an old saved copy shown because the network failed. */
+export interface Freshness { fetchedAt: number; stale: boolean }
+
+const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+const NO_DATA = 'There is no air quality data for this spot right now. Please try a nearby place.';
+
+export async function fetchAir(lat: number, lng: number, pastDays = 0): Promise<AirData & Freshness> {
   const q = new URLSearchParams({
     latitude: lat.toFixed(4), longitude: lng.toFixed(4),
     current: CURRENT_VARS.join(','), hourly: HOURLY_VARS.join(','),
     timezone: 'auto', forecast_days: '2', past_days: String(pastDays),
   });
-  const air = await getJSON<AirData>(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}`);
-  if (!air.current || air.current.us_aqi == null) throw new NetworkError('There is no air quality data for this spot right now. Please try a nearby place.');
-  return air;
+  const r = await cached(`air?${q}`, pastDays ? POLICIES.history : POLICIES.air, async () => {
+    const air = await getJSON<AirData>(`${AIR_URL}?${q}`);
+    if (!air.current || air.current.us_aqi == null) throw new NetworkError(NO_DATA);
+    return air;
+  });
+  return { ...r.data, fetchedAt: r.at, stale: r.stale };
+}
+
+/** Hourly US AQI (and the pollutants that reveal missing data) for many places in one request. */
+export interface AirLite {
+  current: { time: string; us_aqi: number | null; pm2_5: number | null; pm10: number | null; nitrogen_dioxide: number | null; ozone: number | null };
+  hourly: { time: string[]; us_aqi: (number | null)[] };
+  timezone: string;
+}
+
+/** One request for several places: the next two days, or with `pastDays` the history too. Order follows `points`. */
+export async function fetchAirMany(points: { lat: number; lng: number }[], pastDays = 0): Promise<{ places: AirLite[] } & Freshness> {
+  if (!points.length) return { places: [], fetchedAt: Date.now(), stale: false };
+  const q = new URLSearchParams({
+    latitude: points.map(p => p.lat.toFixed(3)).join(','), longitude: points.map(p => p.lng.toFixed(3)).join(','),
+    current: 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone', hourly: 'us_aqi',
+    timezone: 'auto', forecast_days: pastDays ? '1' : '2', past_days: String(pastDays),
+  });
+  const r = await cached(`airmany?${q}`, pastDays ? POLICIES.history : POLICIES.air, async () => {
+    const res = await getJSON<AirLite | AirLite[]>(`${AIR_URL}?${q}`);
+    return Array.isArray(res) ? res : [res];
+  });
+  return { places: r.data, fetchedAt: r.at, stale: r.stale };
 }
 
 // ---------- Place names and search ----------
-
-const cacheGet = <T,>(key: string): T | null => {
-  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : null; } catch { return null; }
-};
-const cacheSet = (key: string, v: unknown) => {
-  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage full: skip caching */ }
-};
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -77,7 +107,7 @@ function nominatim<T>(path: string): Promise<T> {
     const wait = lastNominatim + 1100 - Date.now();
     if (wait > 0) await sleep(wait);
     lastNominatim = Date.now();
-    return getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { headers: { 'Accept-Language': 'en' } });
+    return getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { ...ORIGIN_ONLY, headers: { 'Accept-Language': 'en' } });
   });
   nominatimQueue = run.catch(() => undefined);
   return run;
@@ -88,29 +118,27 @@ export const formatCoords = (lat: number, lng: number) =>
 
 /** A readable name for a point, e.g. "Bandra West, Mumbai, India". Falls back to the coordinates (e.g. at sea). */
 export async function placeName(lat: number, lng: number): Promise<string> {
-  const key = `geotrace_place_${lat.toFixed(3)}_${lng.toFixed(3)}`;
-  const hit = cacheGet<string>(key);
-  if (hit) return hit;
-  let name = `Open water near ${formatCoords(lat, lng)}`;
   try {
-    const r = await nominatim<{ address?: Record<string, string>; error?: string }>(
-      `reverse?format=jsonv2&zoom=12&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
-    if (r.address) {
-      const a = r.address;
-      const local = a.suburb || a.neighbourhood || a.city_district || a.village || a.town;
-      const city = a.city || a.town || a.county || a.state_district;
-      const parts = [local, city !== local ? city : undefined, a.state && a.state !== city ? a.state : undefined, a.country].filter(Boolean);
-      if (parts.length) name = parts.slice(0, 3).join(', ');
-    } else if (r.error) {
-      name = `Near ${formatCoords(lat, lng)}`;
-      if (r.error.includes('Unable to geocode')) name = `Open water near ${formatCoords(lat, lng)}`;
-    }
+    return (await cached(`name:${lat.toFixed(3)},${lng.toFixed(3)}`, POLICIES.names, () => lookUpName(lat, lng))).data;
   } catch (e) {
     if (isOffline()) throw e;
-    name = `Near ${formatCoords(lat, lng)}`; // name lookup failed but air data may still work
+    return `Near ${formatCoords(lat, lng)}`; // name lookup failed but air data may still work; not cached
   }
-  cacheSet(key, name);
-  return name;
+}
+
+async function lookUpName(lat: number, lng: number): Promise<string> {
+  const r = await nominatim<{ address?: Record<string, string>; error?: string }>(
+    `reverse?format=jsonv2&zoom=12&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+  if (r.address) {
+    const a = r.address;
+    const local = a.suburb || a.neighbourhood || a.city_district || a.village || a.town;
+    const city = a.city || a.town || a.county || a.state_district;
+    const parts = [local, city !== local ? city : undefined, a.state && a.state !== city ? a.state : undefined, a.country].filter(Boolean);
+    if (parts.length) return parts.slice(0, 3).join(', ');
+  } else if (r.error && !r.error.includes('Unable to geocode')) {
+    return `Near ${formatCoords(lat, lng)}`;
+  }
+  return `Open water near ${formatCoords(lat, lng)}`;
 }
 
 /** "28.61, 77.21" typed as a search: read it directly, no network needed. */
@@ -123,43 +151,38 @@ export function parseCoords(q: string): { lat: number; lng: number } | null {
 
 interface OMPlace { name: string; latitude: number; longitude: number; admin1?: string; country?: string }
 
+const geocode = (name: string, count: number, timeoutMs?: number) =>
+  cached(`geo:${count}:${name}`, POLICIES.geocode, () => getJSON<{ results?: OMPlace[] }>(
+    `https://geocoding-api.open-meteo.com/v1/search?count=${count}&language=en&format=json&name=${encodeURIComponent(name)}`, {}, timeoutMs)).then(r => r.data);
+
 export async function searchPlace(query: string): Promise<{ lat: number; lng: number; foundLocationName: string } | null> {
-  const om = await getJSON<{ results?: OMPlace[] }>(
-    `https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(query)}`);
+  const om = await geocode(query.trim().toLowerCase(), 1);
   const p = om.results?.[0];
   if (p) {
     const label = [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : undefined, p.country].filter(Boolean).join(', ');
     return { lat: p.latitude, lng: p.longitude, foundLocationName: label };
   }
   // Open-Meteo only knows place names; Nominatim also finds addresses and landmarks. Cached, as its policy asks.
-  const key = `geotrace_search_${query.trim().toLowerCase()}`;
-  const hit = cacheGet<{ lat: number; lng: number; foundLocationName: string } | 'none'>(key);
-  if (hit) return hit === 'none' ? null : hit;
-  const nm = await nominatim<{ lat: string; lon: string; display_name: string }[]>(
-    `search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`);
-  const found = nm[0] ? { lat: +nm[0].lat, lng: +nm[0].lon, foundLocationName: nm[0].display_name.split(', ').slice(0, 3).join(', ') } : null;
-  cacheSet(key, found ?? 'none');
-  return found;
+  const r = await cached(`nsearch:${query.trim().toLowerCase()}`, POLICIES.names, async () => {
+    const nm = await nominatim<{ lat: string; lon: string; display_name: string }[]>(
+      `search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`);
+    return nm[0] ? { lat: +nm[0].lat, lng: +nm[0].lon, foundLocationName: nm[0].display_name.split(', ').slice(0, 3).join(', ') } : null;
+  });
+  return r.data; // "found nothing" is cached too
 }
-
-const suggestCache = new Map<string, { name: string; lat: number; lng: number }[]>();
 
 /**
  * Up to 5 place-name suggestions while typing, from the Open-Meteo Geocoding API only (Nominatim's policy does not
- * allow search-as-you-type). Cached for this visit. Callers debounce; queries under 2 letters return nothing.
+ * allow search-as-you-type). Cached. Callers debounce; queries under 2 letters return nothing.
  */
 export async function suggestPlaces(query: string): Promise<{ name: string; lat: number; lng: number }[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
-  if (suggestCache.has(q)) return suggestCache.get(q)!;
-  const om = await getJSON<{ results?: OMPlace[] }>(
-    `https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=${encodeURIComponent(q)}`, {}, 8000);
-  const out = (om.results ?? []).map(p => ({
+  const om = await geocode(q, 5, 8000);
+  return (om.results ?? []).map(p => ({
     name: [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : undefined, p.country].filter(Boolean).join(', '),
     lat: p.latitude, lng: p.longitude,
   }));
-  suggestCache.set(q, out);
-  return out;
 }
 
 // ---------- Hospitals, clinics and parks (Overpass, Nominatim as a fallback) ----------
@@ -171,7 +194,6 @@ export const OVERPASS_SERVERS = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
-export const PLACES_TTL_MS = 7 * 24 * 60 * 60 * 1000; // map data changes slowly
 export const PLACES_BUSY = 'The free map servers that list nearby hospitals, clinics and parks are not answering right now. The air report above does not depend on them. Please try again in a few minutes.';
 
 type OverpassRes = { remark?: string; elements?: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] };
@@ -182,7 +204,7 @@ async function askOverpass(server: string, query: string): Promise<OverpassRes> 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
-    const res = await fetch(server, { method: 'POST', body: new URLSearchParams({ data: query }), signal: ctrl.signal });
+    const res = await fetch(server, { ...ORIGIN_ONLY, method: 'POST', body: new URLSearchParams({ data: query }), signal: ctrl.signal });
     if (!res.ok) throw new NetworkError(PLACES_BUSY);
     const r = await res.json() as OverpassRes; // an HTML error page fails here
     if (r.remark && !r.elements?.length) throw new NetworkError(PLACES_BUSY);
@@ -216,24 +238,24 @@ async function nominatimPlaces(lat: number, lng: number): Promise<OsmPlace[]> {
 
 export type PlacesSource = 'cache' | 'overpass' | 'nominatim';
 
-/** Cached places for a point (about 1 km cells), or null. */
-export function cachedPlaces(lat: number, lng: number): OsmPlace[] | null {
-  const hit = cacheGet<{ at: number; places: OsmPlace[] }>(`geotrace_places_${lat.toFixed(2)}_${lng.toFixed(2)}`);
-  return hit && Date.now() - hit.at < PLACES_TTL_MS ? hit.places : null;
-}
+const placesKey = (lat: number, lng: number) => `places:${lat.toFixed(2)},${lng.toFixed(2)}`; // about 1 km cells
+
+/** Cached places for a point, or null. */
+export const cachedPlaces = (lat: number, lng: number) => peek<{ places: OsmPlace[]; source: PlacesSource }>(placesKey(lat, lng), POLICIES.places)?.places ?? null;
 
 /**
  * Named hospitals, clinics and parks near a point. Order: the 7-day cache; each Overpass server in turn; the same
  * round once more after a pause (`backoffMs`); then Nominatim. Throws a NetworkError with an honest message
- * (PLACES_BUSY, or the offline message) when everything fails. Successful answers are cached, empty ones too.
+ * (PLACES_BUSY, or the offline message) when everything fails and nothing is saved. Successful answers are cached,
+ * empty ones too; when every server fails, a saved answer up to 30 days old is used.
  */
 export async function nearbyPlaces(lat: number, lng: number, backoffMs = 1500): Promise<{ places: OsmPlace[]; source: PlacesSource }> {
-  const cached = cachedPlaces(lat, lng);
-  if (cached) return { places: cached, source: 'cache' };
-  const save = (places: OsmPlace[], source: PlacesSource) => {
-    cacheSet(`geotrace_places_${lat.toFixed(2)}_${lng.toFixed(2)}`, { at: Date.now(), places });
-    return { places, source };
-  };
+  const r = await cached(placesKey(lat, lng), POLICIES.places, () => findPlaces(lat, lng, backoffMs));
+  return r.fromCache ? { places: r.data.places, source: 'cache' } : r.data;
+}
+
+async function findPlaces(lat: number, lng: number, backoffMs: number): Promise<{ places: OsmPlace[]; source: PlacesSource }> {
+  const save = (places: OsmPlace[], source: PlacesSource) => ({ places, source });
   const a = `${lat.toFixed(5)},${lng.toFixed(5)}`;
   const query = `[out:json][timeout:10];(nwr["amenity"="hospital"]["name"](around:6000,${a});nwr["amenity"="clinic"]["name"](around:4000,${a});nwr["leisure"="park"]["name"](around:3000,${a}););out center tags 80;`;
   for (let round = 0; round < 2; round++) {
@@ -264,11 +286,19 @@ export function satelliteImageUrl(lat: number, lng: number): string {
 
 /** Current US AQI for many points in one request (for the dots on the globe). */
 export async function currentAqiMany(points: { lat: number; lng: number }[]): Promise<(number | null)[]> {
+  return (await currentAqiManyWithTime(points)).aqis;
+}
+
+/** The same, with when the values were fetched and whether they are an old saved copy. */
+export async function currentAqiManyWithTime(points: { lat: number; lng: number }[]): Promise<{ aqis: (number | null)[] } & Freshness> {
+  if (!points.length) return { aqis: [], fetchedAt: Date.now(), stale: false };
   const q = new URLSearchParams({
     latitude: points.map(p => p.lat.toFixed(3)).join(','), longitude: points.map(p => p.lng.toFixed(3)).join(','),
     current: 'us_aqi',
   });
-  const r = await getJSON<{ current?: { us_aqi: number | null } } | { current?: { us_aqi: number | null } }[]>(
-    `https://air-quality-api.open-meteo.com/v1/air-quality?${q}`);
-  return (Array.isArray(r) ? r : [r]).map(x => x.current?.us_aqi ?? null);
+  const r = await cached(`aqimany?${q}`, POLICIES.air, async () => {
+    const res = await getJSON<{ current?: { us_aqi: number | null } } | { current?: { us_aqi: number | null } }[]>(`${AIR_URL}?${q}`);
+    return (Array.isArray(res) ? res : [res]).map(x => x.current?.us_aqi ?? null);
+  });
+  return { aqis: r.data, fetchedAt: r.at, stale: r.stale };
 }
