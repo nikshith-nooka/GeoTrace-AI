@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AccountError, addHistory, clearHistory, continueAsGuest, createAccount, currentSession, deleteMyData, exportMyData, HISTORY_LIMIT, listPlaces, removePlace, resetSessionCache, savePlace, signIn, signOut } from '../services/accounts';
+import { AccountError, addHistory, clearHistory, continueAsGuest, createAccount, currentSession, deleteMyData, exportMyData, HISTORY_LIMIT, listPlaces, removePlace, resetSessionCache, savePlace, signIn, signOut, movePlace, updatePlace, displayName, findSaved } from '../services/accounts';
 import { db } from '../services/db';
 import { recordScanFeedback } from '../services/feedback';
 
@@ -71,10 +71,34 @@ describe('saved places and history belong to one person', () => {
     expect(data.account).toMatchObject({ email: 'gone@example.com', name: 'Gone' });
     expect(JSON.stringify(data)).not.toMatch(/hash|salt/);
     expect(data.saved.map((p: { name: string }) => p.name)).toEqual(['Mine']);
+    expect(data.photoFeedback).toHaveLength(1); // device-wide photo feedback is included
+    localStorage.setItem('geotrace_last_place', '{"name":"Mine","lat":1,"lng":1}');
     await deleteMyData();
     expect(currentSession()).toBeNull();
     expect((await db.accounts.toArray()).map(a => a.email)).toEqual(['keep@example.com']);
     expect((await db.places.toArray()).map(p => p.name)).toEqual(['Keep this']);
-    expect(await db.scans.count()).toBe(1); // photo feedback is not account data
+    expect(await db.scans.count()).toBe(0); // photo feedback is kept per device, so it goes too
+    expect(localStorage.getItem('geotrace_last_place')).toBeNull();
+  });
+  it('keeps a custom name, a note, an alert level and the order of saved places', async () => {
+    await createAccount('order@example.com', 'Order', 'password-1');
+    const a = await savePlace({ name: 'A', lat: 1, lng: 1 });
+    const b = await savePlace({ name: 'B', lat: 2, lng: 2 });
+    const c = await savePlace({ name: 'C', lat: 3, lng: 3 });
+    expect((await listPlaces('saved')).map(p => p.name)).toEqual(['C', 'B', 'A']); // newest first until reordered
+    await movePlace(a.id, -1);
+    expect((await listPlaces('saved')).map(p => p.name)).toEqual(['C', 'A', 'B']);
+    await movePlace(c.id, -1); // already first: nothing changes
+    expect((await listPlaces('saved')).map(p => p.name)).toEqual(['C', 'A', 'B']);
+    expect(await updatePlace(b.id, { label: '  Mum\'s flat ', note: 'Window faces the main road', alertAt: 51 })).toBe(true);
+    const saved = (await listPlaces('saved')).find(p => p.id === b.id)!;
+    expect(saved).toMatchObject({ label: "Mum's flat", note: 'Window faces the main road', alertAt: 51 });
+    expect(displayName(saved)).toBe("Mum's flat");
+    await updatePlace(b.id, { label: '', alertAt: null });
+    expect(displayName((await listPlaces('saved')).find(p => p.id === b.id)!)).toBe('B');
+    expect(await findSaved({ name: 'x', lat: 3.001, lng: 3.001 })).toMatchObject({ id: c.id });
+    expect(await findSaved({ name: 'x', lat: 9, lng: 9 })).toBeNull();
+    await createAccount('other@example.com', 'Other', 'password-1');
+    expect(await updatePlace(b.id, { note: 'not mine' })).toBe(false); // another account's place is left alone
   });
 });
