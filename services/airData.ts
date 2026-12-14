@@ -13,6 +13,7 @@
 // the Referer, so they get this site's origin only (never the page path, which can hold a place). Open-Meteo needs
 // neither, so it gets no Referer. Node scripts set their own User-Agent (see scripts/).
 import { cached, peek, POLICIES } from './http';
+import { modelGap } from './aqi';
 
 export class NetworkError extends Error {
   constructor(message = 'You seem to be offline. Live air data needs an internet connection; please try again when you are back online.') {
@@ -294,16 +295,29 @@ export async function currentAqiMany(points: { lat: number; lng: number }[]): Pr
   return (await currentAqiManyWithTime(points)).aqis;
 }
 
-/** The same, with when the values were fetched and whether they are an old saved copy. */
-export async function currentAqiManyWithTime(points: { lat: number; lng: number }[]): Promise<{ aqis: (number | null)[] } & Freshness> {
-  if (!points.length) return { aqis: [], fetchedAt: Date.now(), stale: false };
+type LiteNow = { time?: string; us_aqi: number | null; pm2_5?: number | null; pm10?: number | null; nitrogen_dioxide?: number | null; ozone?: number | null };
+
+/**
+ * The AQI to show for one place, or null with `missing` set when every main pollutant reads exactly 0 (the model's
+ * data is missing, so the AQI built from it would look like perfectly clean air). The same rule as the dashboard.
+ */
+export const liteAqi = (c: LiteNow | undefined): { aqi: number | null; missing: boolean } =>
+  !c ? { aqi: null, missing: false } : modelGap(c) ? { aqi: null, missing: true } : { aqi: c.us_aqi ?? null, missing: false };
+
+/**
+ * The same, with when the values were fetched, whether they are an old saved copy, the reading time of each place
+ * (local to it) and which places' data looks missing (their AQI is then null).
+ */
+export async function currentAqiManyWithTime(points: { lat: number; lng: number }[]): Promise<{ aqis: (number | null)[]; missing: boolean[]; times: (string | null)[] } & Freshness> {
+  if (!points.length) return { aqis: [], missing: [], times: [], fetchedAt: Date.now(), stale: false };
   const q = new URLSearchParams({
     latitude: points.map(p => p.lat.toFixed(3)).join(','), longitude: points.map(p => p.lng.toFixed(3)).join(','),
-    current: 'us_aqi',
+    current: 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone', timezone: 'auto',
   });
   const r = await cached(`aqimany?${q}`, POLICIES.air, async () => {
-    const res = await getJSON<{ current?: { us_aqi: number | null } } | { current?: { us_aqi: number | null } }[]>(`${AIR_URL}?${q}`);
-    return (Array.isArray(res) ? res : [res]).map(x => x.current?.us_aqi ?? null);
+    const res = await getJSON<{ current?: LiteNow } | { current?: LiteNow }[]>(`${AIR_URL}?${q}`);
+    return (Array.isArray(res) ? res : [res]).map(x => x.current ?? null);
   });
-  return { aqis: r.data, fetchedAt: r.at, stale: r.stale };
+  const now = r.data.map(c => liteAqi(c ?? undefined));
+  return { aqis: now.map(n => n.aqi), missing: now.map(n => n.missing), times: r.data.map(c => c?.time ?? null), fetchedAt: r.at, stale: r.stale };
 }
