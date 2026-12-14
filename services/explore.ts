@@ -38,7 +38,7 @@ export function categoryCounts(aqis: number[]): number[] {
 // ---------- One place, last 30 days ----------
 
 /** Complete past days (12 or more hourly values) with their mean AQI, oldest first. */
-export function dailySeries(air: AirData): { date: string; aqi: number }[] {
+export function dailySeries(air: { current: { time: string }; hourly: { time: string[]; us_aqi: (number | null)[] } }): { date: string; aqi: number }[] {
   const today = air.current.time.slice(0, 10);
   const byDay = new Map<string, number[]>();
   air.hourly.time.forEach((t, i) => {
