@@ -13,6 +13,11 @@ export const GaugeIcon = I(<><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 18 4-
 export const GlobeIcon = I(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.8 2.6 2.8 15.4 0 18M12 3c-2.8 2.6-2.8 15.4 0 18" /></>);
 export const SearchListIcon = I(<><circle cx="10" cy="10" r="6" /><path d="m19 19-4.5-4.5" /></>);
 export const BookmarkIcon = I(<path d="M7 4h10v16l-5-3.5L7 20z" />);
+export const BookmarkFilledIcon = I(<path d="M7 4h10v16l-5-3.5L7 20z" fill="currentColor" />);
+export const ArrowUpIcon = I(<path d="M12 19V5m-6 6 6-6 6 6" />);
+export const ArrowDownIcon = I(<path d="M12 5v14m-6-6 6 6 6-6" />);
+export const EditIcon = I(<><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>);
+export const BellIcon = I(<><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>);
 export const ChartIcon = I(<><path d="M4 20V4" /><path d="M4 20h16" /><path d="M8 16v-5M12 16V8M16 16v-3" /></>);
 export const CameraIcon = I(<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>);
 export const ChatIcon = I(<path d="M5 5h14v10H10l-5 4z" />);
