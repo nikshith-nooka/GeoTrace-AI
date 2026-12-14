@@ -88,10 +88,13 @@ export function pickFacilities(places: OsmPlace[], lat: number, lng: number, per
     if (seen.has(p.name) || (count[p.kind] ?? 0) >= perKind) continue;
     seen.add(p.name);
     count[p.kind] = (count[p.kind] ?? 0) + 1;
-    out.push({ name: p.name, type: p.kind, lat: p.lat, lng: p.lng, distance: `${d < 1 ? d.toFixed(1) : Math.round(d * 10) / 10} km` });
+    out.push({ name: p.name, type: p.kind, lat: p.lat, lng: p.lng, distance: `${d < 1 ? d.toFixed(1) : Math.round(d * 10) / 10} km`, km: Math.round(d * 100) / 100 });
   }
   return out;
 }
+
+/** True when PM2.5, PM10, NO2 and ozone are all exactly 0: the model's data is missing, not the air perfectly clean. */
+export const modelGap = (c: AirData['current']) => [c.pm2_5, c.pm10, c.nitrogen_dioxide, c.ozone].every(v => v === 0);
 
 export function buildLocationAnalysis(args: { name: string; air: AirData; places: OsmPlace[]; lat: number; lng: number; imageUrl: string }): LocationAnalysisResult {
   const { air } = args;
@@ -108,7 +111,7 @@ export function buildLocationAnalysis(args: { name: string; air: AirData; places
     locationName: args.name, aqi, status: category(aqi), pollutants,
     recommendation: assessment(air), hazards: hazardsFor(air),
     facilities: pickFacilities(args.places, args.lat, args.lng),
-    locationImageUrl: args.imageUrl, forecast,
+    locationImageUrl: args.imageUrl, forecast, hourly: forecastSeries(air, 23, 1), updated: c.time, dataGap: modelGap(c),
   };
 }
 
