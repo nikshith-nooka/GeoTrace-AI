@@ -13,7 +13,9 @@ const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 /** Index of the hourly entry for the current hour (hourly times are local, like current.time). */
 export function nowIndex(air: AirData): number {
   const i = air.hourly.time.findIndex(t => t.slice(0, 13) === air.current.time.slice(0, 13));
-  return i >= 0 ? i : air.hourly.time.findIndex(t => t > air.current.time);
+  if (i >= 0) return i;
+  const next = air.hourly.time.findIndex(t => t > air.current.time);
+  return next >= 0 ? next : air.hourly.time.length - 1; // all hours in the past: the latest one, not the first
 }
 
 /** The next `hours` of forecast every `step` hours, starting now: [{ time: '14:00', aqi }]. Null hours are skipped. */
