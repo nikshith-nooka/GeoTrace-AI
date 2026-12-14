@@ -5,6 +5,7 @@
 // shared device, not against someone who can open the browser's storage tools.
 import { useSyncExternalStore } from 'react';
 import { db, type AccountRow, type PlaceRow } from './db';
+import { clearHttpCache, httpCacheStats } from './http';
 import type { Place } from '../types';
 
 export type Session = { kind: 'account'; id: number; name: string; email: string } | { kind: 'guest' };
@@ -107,7 +108,12 @@ export async function deleteMyData(): Promise<void> {
   const s = currentSession()!;
   await db.places.where('owner').equals(owner).delete();
   if (s.kind === 'account') await db.accounts.delete(s.id);
-  try { localStorage.removeItem(PROFILE_PREFIX + owner); } catch { /* ignore */ }
+  await db.scans.clear(); // photo feedback is kept per device, not per account
+  try {
+    localStorage.removeItem(PROFILE_PREFIX + owner);
+    for (const k of DEVICE_KEYS) localStorage.removeItem(k);
+  } catch { /* ignore */ }
+  clearHttpCache();
   setSession(null);
 }
 
@@ -119,17 +125,51 @@ function requireOwner(): string {
   return owner;
 }
 
-export type SavedPlace = Place & { id: number; at: string };
+/** Other things kept on this device for whoever uses it: the last place looked at and which alerts were sent. */
+export const DEVICE_KEYS = ['geotrace_last_place', 'geotrace_notified'];
 
-const toPlace = (r: PlaceRow): SavedPlace => ({ id: r.id!, name: r.name, lat: r.lat, lng: r.lng, at: r.at });
+export type SavedPlace = Place & { id: number; at: string; label?: string; note?: string; alertAt?: number; order?: number };
+
+const toPlace = (r: PlaceRow): SavedPlace => ({ id: r.id!, name: r.name, lat: r.lat, lng: r.lng, at: r.at, label: r.label, note: r.note, alertAt: r.alertAt, order: r.order });
+/** The name to show: the person's own name for the place, or the place name. */
+export const displayName = (p: { name: string; label?: string }) => p.label || p.name;
 const samePlace = (a: Place, b: Place) => Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lng - b.lng) < 0.005;
 
-/** The owner's places of one kind, newest first. Empty when nobody is signed in. */
+/** The owner's places of one kind: saved ones in the person's order (new ones first), history newest first. */
 export async function listPlaces(kind: PlaceRow['kind']): Promise<SavedPlace[]> {
   const owner = currentOwner();
   if (!owner) return [];
   const rows = await db.places.where('[owner+kind]').equals([owner, kind]).toArray();
-  return rows.sort((a, b) => b.at.localeCompare(a.at) || b.id! - a.id!).map(toPlace); // same millisecond: newest id first
+  return rows.sort((a, b) => (a.order ?? -1) - (b.order ?? -1) || b.at.localeCompare(a.at) || b.id! - a.id!).map(toPlace); // same millisecond: newest id first
+}
+
+/** Is this place saved? Returns the saved row, or null. */
+export async function findSaved(p: Place): Promise<SavedPlace | null> {
+  return (await listPlaces('saved')).find(s => samePlace(s, p)) ?? null;
+}
+
+const LIMITS = { label: 60, note: 280 };
+
+/** Changes the person's name, note or alert level for one of their saved places. Empty text clears it. */
+export async function updatePlace(id: number, patch: { label?: string; note?: string; alertAt?: number | null }): Promise<boolean> {
+  const owner = requireOwner();
+  const row = await db.places.get(id);
+  if (!row || row.owner !== owner || row.kind !== 'saved') return false;
+  const next: Partial<PlaceRow> = {};
+  if (patch.label !== undefined) next.label = patch.label.trim().slice(0, LIMITS.label) || undefined;
+  if (patch.note !== undefined) next.note = patch.note.trim().slice(0, LIMITS.note) || undefined;
+  if (patch.alertAt !== undefined) next.alertAt = patch.alertAt ?? undefined;
+  await db.places.put({ ...row, ...next });
+  return true;
+}
+
+/** Moves a saved place one step up (-1) or down (+1) in the person's list. */
+export async function movePlace(id: number, step: -1 | 1): Promise<void> {
+  const list = await listPlaces('saved');
+  const i = list.findIndex(p => p.id === id), j = i + step;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await db.transaction('rw', db.places, () => Promise.all(list.map((p, order) => db.places.update(p.id, { order }))));
 }
 
 export async function savePlace(p: Place): Promise<SavedPlace> {
@@ -166,11 +206,36 @@ export async function clearHistory(): Promise<void> {
   await db.places.where('[owner+kind]').equals([owner, 'history']).delete();
 }
 
+const readJSON = (k: string) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+
+/** A summary of everything stored, for "Your data" in Profile. */
+export async function myDataSummary() {
+  const owner = requireOwner();
+  const saved = await listPlaces('saved');
+  return {
+    account: await accountDetails(),
+    saved: saved.length, notes: saved.filter(p => p.note).length, customNames: saved.filter(p => p.label).length, placeAlerts: saved.filter(p => p.alertAt).length,
+    history: (await listPlaces('history')).length,
+    photoFeedback: await db.scans.count(),
+    lastPlace: readJSON('geotrace_last_place') as Place | null,
+    alertsSent: Object.keys(readJSON('geotrace_notified') ?? {}).length,
+    cache: httpCacheStats(),
+    hasProfile: localStorage.getItem(PROFILE_PREFIX + owner) != null,
+  };
+}
+
 /** Everything stored for the signed-in person, without the password hash or salt. */
 export async function exportMyData(): Promise<string> {
   const owner = requireOwner();
-  const account = await accountDetails();
-  let profile: unknown = null;
-  try { profile = JSON.parse(localStorage.getItem(PROFILE_PREFIX + owner) || 'null'); } catch { /* ignore */ }
-  return JSON.stringify({ exportedAt: new Date().toISOString(), account, profile, saved: await listPlaces('saved'), history: await listPlaces('history') }, null, 2);
+  return JSON.stringify({
+    exportedAt: new Date().toISOString(),
+    account: await accountDetails(),
+    profile: readJSON(PROFILE_PREFIX + owner),
+    saved: await listPlaces('saved'),
+    history: await listPlaces('history'),
+    lastPlace: readJSON('geotrace_last_place'),
+    alertsSent: readJSON('geotrace_notified'),
+    photoFeedback: await db.scans.toArray(),
+    savedAnswers: { ...httpCacheStats(), note: 'Copies of public air, place-name and map answers, kept to load faster and work offline. Not personal; not included.' },
+  }, null, 2);
 }
