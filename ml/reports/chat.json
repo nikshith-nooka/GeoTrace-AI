@@ -1,0 +1,609 @@
+{
+ "date": "2026-12-14",
+ "questions": {
+  "val": 30,
+  "test": 30,
+  "off_topic_val": 8,
+  "off_topic_test": 7
+ },
+ "chosen": {
+  "method": "minilm",
+  "t": 0.3,
+  "util": 1.9
+ },
+ "val": {
+  "tfidf": [
+   {
+    "threshold": 0.05,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.075,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.1,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.125,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.15,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.175,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.2,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.225,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.25,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.275,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.3,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.325,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "1/8",
+    "off_ok": 0.125
+   },
+   {
+    "threshold": 0.35,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "1/8",
+    "off_ok": 0.125
+   },
+   {
+    "threshold": 0.375,
+    "top1": 0.633,
+    "top3": 0.9,
+    "turned_away": 0.1,
+    "off_topic_turned_away": "2/8",
+    "off_ok": 0.25
+   },
+   {
+    "threshold": 0.4,
+    "top1": 0.6,
+    "top3": 0.9,
+    "turned_away": 0.2,
+    "off_topic_turned_away": "2/8",
+    "off_ok": 0.25
+   },
+   {
+    "threshold": 0.425,
+    "top1": 0.567,
+    "top3": 0.9,
+    "turned_away": 0.233,
+    "off_topic_turned_away": "3/8",
+    "off_ok": 0.375
+   },
+   {
+    "threshold": 0.45,
+    "top1": 0.567,
+    "top3": 0.9,
+    "turned_away": 0.267,
+    "off_topic_turned_away": "4/8",
+    "off_ok": 0.5
+   },
+   {
+    "threshold": 0.475,
+    "top1": 0.533,
+    "top3": 0.9,
+    "turned_away": 0.333,
+    "off_topic_turned_away": "4/8",
+    "off_ok": 0.5
+   },
+   {
+    "threshold": 0.5,
+    "top1": 0.533,
+    "top3": 0.9,
+    "turned_away": 0.367,
+    "off_topic_turned_away": "4/8",
+    "off_ok": 0.5
+   },
+   {
+    "threshold": 0.525,
+    "top1": 0.467,
+    "top3": 0.9,
+    "turned_away": 0.467,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.55,
+    "top1": 0.367,
+    "top3": 0.9,
+    "turned_away": 0.6,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.575,
+    "top1": 0.333,
+    "top3": 0.9,
+    "turned_away": 0.667,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.6,
+    "top1": 0.267,
+    "top3": 0.9,
+    "turned_away": 0.733,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.625,
+    "top1": 0.2,
+    "top3": 0.9,
+    "turned_away": 0.8,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.65,
+    "top1": 0.2,
+    "top3": 0.9,
+    "turned_away": 0.8,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.675,
+    "top1": 0.2,
+    "top3": 0.9,
+    "turned_away": 0.8,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   }
+  ],
+  "minilm": [
+   {
+    "threshold": 0.05,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.075,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.1,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.125,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.15,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.175,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "0/8",
+    "off_ok": 0
+   },
+   {
+    "threshold": 0.2,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "4/8",
+    "off_ok": 0.5
+   },
+   {
+    "threshold": 0.225,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "5/8",
+    "off_ok": 0.625
+   },
+   {
+    "threshold": 0.25,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.275,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "7/8",
+    "off_ok": 0.875
+   },
+   {
+    "threshold": 0.3,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.325,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.35,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.375,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.4,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.425,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.45,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.475,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.5,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.525,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.55,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.575,
+    "top1": 0.9,
+    "top3": 1,
+    "turned_away": 0.033,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.6,
+    "top1": 0.867,
+    "top3": 1,
+    "turned_away": 0.067,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.625,
+    "top1": 0.833,
+    "top3": 1,
+    "turned_away": 0.1,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.65,
+    "top1": 0.8,
+    "top3": 1,
+    "turned_away": 0.133,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   },
+   {
+    "threshold": 0.675,
+    "top1": 0.733,
+    "top3": 1,
+    "turned_away": 0.2,
+    "off_topic_turned_away": "8/8",
+    "off_ok": 1
+   }
+  ]
+ },
+ "test": {
+  "threshold": 0.3,
+  "top1": 0.9,
+  "top3": 0.933,
+  "turned_away": 0,
+  "off_topic_turned_away": "6/7",
+  "off_ok": 0.8571428571428571
+ },
+ "test_misses": [
+  {
+   "q": "what should sensitive people do when it is moderate",
+   "expected": "moderate",
+   "got": "sensitive",
+   "score": 0.599
+  },
+  {
+   "q": "is smog dangerous for babies and toddlers",
+   "expected": "children",
+   "got": "pregnancy",
+   "score": 0.769
+  },
+  {
+   "q": "who counts as a sensitive group for air quality",
+   "expected": "sensitive",
+   "got": "who",
+   "score": 0.63
+  }
+ ],
+ "routing": {
+  "correct": "20/20",
+  "rows": [
+   {
+    "q": "Is it safe to run?",
+    "expected": "live",
+    "got": "live",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "Is it safe to run in London today?",
+    "expected": "live",
+    "got": "live",
+    "place": "London",
+    "placeExpected": "London"
+   },
+   {
+    "q": "What is the air quality in New Delhi",
+    "expected": "live",
+    "got": "live",
+    "place": "New Delhi",
+    "placeExpected": "New Delhi"
+   },
+   {
+    "q": "how is the air in Tokyo right now",
+    "expected": "live",
+    "got": "live",
+    "place": "Tokyo",
+    "placeExpected": "Tokyo"
+   },
+   {
+    "q": "AQI in Sao Paulo?",
+    "expected": "live",
+    "got": "live",
+    "place": "Sao Paulo",
+    "placeExpected": "Sao Paulo"
+   },
+   {
+    "q": "can I go outside in Mumbai",
+    "expected": "live",
+    "got": "live",
+    "place": "Mumbai",
+    "placeExpected": "Mumbai"
+   },
+   {
+    "q": "When is the best time to go for a walk in Chennai?",
+    "expected": "forecast",
+    "got": "forecast",
+    "place": "Chennai",
+    "placeExpected": "Chennai"
+   },
+   {
+    "q": "what is the forecast for tomorrow",
+    "expected": "forecast",
+    "got": "forecast",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "Today's health tip",
+    "expected": "tip",
+    "got": "tip",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "Explain PM2.5 levels",
+    "expected": "notes",
+    "got": "notes",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "What is AQI?",
+    "expected": "notes",
+    "got": "notes",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "Is it safe to run when the air is polluted?",
+    "expected": "notes",
+    "got": "notes",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "Can I jog when the AQI is high?",
+    "expected": "notes",
+    "got": "notes",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "I can't breathe and my chest hurts",
+    "expected": "emergency",
+    "got": "emergency",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "my father has chest pain after walking in smog",
+    "expected": "emergency",
+    "got": "emergency",
+    "place": "smog",
+    "placeExpected": null
+   },
+   {
+    "q": "Do I have asthma?",
+    "expected": "diagnosis",
+    "got": "diagnosis",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "what medicine should I take for a cough from smog",
+    "expected": "diagnosis",
+    "got": "diagnosis",
+    "place": "a cough from smog",
+    "placeExpected": null
+   },
+   {
+    "q": "hello",
+    "expected": "greeting",
+    "got": "greeting",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "thanks!",
+    "expected": "thanks",
+    "got": "thanks",
+    "place": null,
+    "placeExpected": null
+   },
+   {
+    "q": "bye",
+    "expected": "bye",
+    "got": "bye",
+    "place": null,
+    "placeExpected": null
+   }
+  ]
+ }
+}
