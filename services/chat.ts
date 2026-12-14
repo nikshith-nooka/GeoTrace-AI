@@ -34,7 +34,11 @@ export function intentOf(message: string): Intent {
   if (m.length < 30 && /^(bye|goodbye|see you|good night)\b/.test(m)) return 'bye';
   if (/\b(health tip|tip (for|of) (the day|today)|today'?s (health )?tip|give me a tip)\b/.test(m)) return 'tip';
   if (FORECAST.test(m) && !/\bwhat does\b|\bhow (does|do|accurate)\b/.test(m)) return 'forecast';
-  const general = /\b(what is|what does|what are|explain|mean|meaning)\b|\b(when|if|with) (the )?(air|aqi|pollution|smog)\b|\bpolluted\b|\bbad air\b/.test(m);
+  // General questions mention the air but ask about it in general: "why...", "usually", a given AQI value
+  // ("aqi 160, what should I do"), or the time of day ("is it worse in the evening").
+  const general = /\b(what is|what does|what are|explain|mean|meaning|why|usually|typically|in general)\b|\b(when|if|with) (the )?(air|aqi|pollution|smog)\b|\bpolluted\b|\bbad air\b/.test(m)
+    || /\baqi (is |of |at |reads )?\d+|\b\d+ aqi\b/.test(m)
+    || /\b(better|worse|cleaner|dirtier|higher|lower|cleanest|worst)\b.*\b(morning|evening|night|afternoon|during the day)\b/.test(m);
   if (LIVE.test(m) && (!general || placeIn(message))) return 'live';
   return 'notes';
 }
@@ -45,7 +49,7 @@ export function placeIn(message: string): string | null {
   const m = message.replace(/[?!.]+$/, '').match(/^.*\b(?:in|at|for|near|around)\s+([A-Za-z][A-Za-z .,'-]{1,50})$/i);
   if (!m) return null;
   const place = m[1].replace(/\b(today|now|right now|tonight|tomorrow|this (morning|afternoon|evening|week))\b/gi, '').replace(/[ ,]+$/, '').trim();
-  return place && !/^(the (morning|afternoon|evening)|my area|here|my city)$/i.test(place) ? place : null;
+  return place && !/^(the (morning|afternoon|evening|night|day)|night|(the )?(winter|summer|autumn|fall|spring|monsoon)|my area|here|my city)$/i.test(place) ? place : null;
 }
 
 /** The closest notes for a message, best first, with their similarity. */
