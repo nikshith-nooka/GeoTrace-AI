@@ -7,18 +7,20 @@ import { AppShell, resolvedTheme } from './components/AppShell';
 import { ToastProvider } from './components/Toast';
 import { Skeleton } from './components/ui';
 import { continueAsGuest, currentSession, signOut, useSession } from './services/accounts';
-import { useProfile } from './services/profile';
+import { loadProfile, useProfile } from './services/profile';
 import AuthPage from './pages/AuthPage';
-import SetupPage from './pages/SetupPage';
 import DashboardPage from './pages/DashboardPage';
-import SavedPage from './pages/SavedPage';
-import ProfilePage from './pages/ProfilePage';
-import SettingsPage from './pages/SettingsPage';
-import AboutPage from './pages/AboutPage';
-import MorePage from './pages/MorePage';
 
-// Heavy screens load on first visit: the globe (three.js), the charts (Recharts) and the on-device models.
-const GlobePage = lazy(() => import('./pages/GlobePage'));
+// Screens load on first visit: the globe (three.js), the charts (Recharts), the on-device models, and the
+// smaller screens nobody needs at start-up.
+const loadGlobe = () => import('./pages/GlobePage');
+const GlobePage = lazy(loadGlobe);
+const SetupPage = lazy(() => import('./pages/SetupPage'));
+const SavedPage = lazy(() => import('./pages/SavedPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const MorePage = lazy(() => import('./pages/MorePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const DataPage = lazy(() => import('./pages/DataPage'));
 const PhotoPage = lazy(() => import('./pages/PhotoPage'));
@@ -27,6 +29,22 @@ const AskPage = lazy(() => import('./pages/AskPage'));
 // The earlier "login" was a switch kept on the device; treat it as a guest session so nobody is signed out.
 if (localStorage.getItem('geotrace_signed_in') === '1' && !currentSession()) continueAsGuest();
 localStorage.removeItem('geotrace_signed_in');
+
+// While the intro plays, fetch what the first screen will need, so it is ready when the intro ends. The live
+// answers go into the shared request cache, where the screen's own identical request finds them.
+(function warmUp() {
+  const route = window.location.hash.slice(1);
+  if (route.startsWith('/map')) {
+    loadGlobe().catch(() => {});
+    Promise.all([import('./services/airData'), import('./data/cities')]).then(([a, c]) => a.currentAqiManyWithTime(c.dotCities)).catch(() => {});
+  } else if (route.startsWith('/dashboard') && currentSession()) {
+    Promise.all([import('./services/airData'), import('./services/notify')]).then(([a, n]) => {
+      const profile = loadProfile();
+      if (profile.homeCity) a.fetchAir(profile.homeCity.lat, profile.homeCity.lng).catch(() => {});
+      return n.placesToWatch(profile).then(a.fetchAirMany);
+    }).catch(() => {});
+  }
+})();
 
 const Loading = () => <div className="space-y-4" aria-label="Loading"><Skeleton className="h-10 w-64" /><Skeleton className="h-48" /><Skeleton className="h-32" /></div>;
 
