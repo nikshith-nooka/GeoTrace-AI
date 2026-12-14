@@ -95,7 +95,7 @@ describe('Nominatim usage policy', () => {
     expect(at[1] - at[0]).toBeGreaterThanOrEqual(1050);
     expect(at[2] - at[1]).toBeGreaterThanOrEqual(1050);
   });
-  it('caches address searches, including ones that found nothing', async () => {
+  it('caches address searches and place-name searches, including ones that found nothing', async () => {
     const f = vi.fn()
       .mockResolvedValue({ ok: true, json: async () => ({}) }); // Open-Meteo finds nothing, Nominatim returns {}
     f.mockResolvedValueOnce({ ok: true, json: async () => ({}) }).mockResolvedValueOnce({ ok: true, json: async () => ([]) });
@@ -105,7 +105,7 @@ describe('Nominatim usage policy', () => {
     f.mockResolvedValue({ ok: true, json: async () => ({}) });
     expect(await searchPlace('nowhere street 99')).toBeNull();
     expect(f.mock.calls.filter(c => String(c[0]).includes('nominatim'))).toHaveLength(1);
-    expect(f.mock.calls.length).toBe(calls + 1); // only Open-Meteo again
+    expect(f.mock.calls.length).toBe(calls); // both answers came from the cache
   });
 });
 
