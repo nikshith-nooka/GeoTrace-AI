@@ -3,7 +3,9 @@
 //   Air quality:   Open-Meteo Air Quality API (Copernicus CAMS model data), CC BY 4.0. Free for non-commercial use.
 //   Place search:  Open-Meteo Geocoding API (GeoNames), CC BY 4.0; OpenStreetMap Nominatim as a fallback.
 //   Place names:   OpenStreetMap Nominatim reverse geocoding, ODbL. At most 1 request per second, results cached.
-//   Hospitals, clinics, parks: OpenStreetMap via the Overpass API (overpass-api.de and overpass.kumi.systems, first answer wins), ODbL.
+//   Hospitals, clinics, parks: OpenStreetMap via the Overpass API, ODbL. Public Overpass servers are often busy, so
+//                  results are cached for 7 days, three servers are tried in turn, the round is retried once after a
+//                  pause, and Nominatim's search is the last fallback (see nearbyPlaces).
 //   Satellite picture of a place: Esri World Imagery (the same imagery the globe uses when zoomed in).
 // Browsers send the page as the Referer and do not let scripts change the User-Agent, which is how Nominatim
 // identifies browser apps under its usage policy.
@@ -64,12 +66,21 @@ const cacheSet = (key: string, v: unknown) => {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage full: skip caching */ }
 };
 
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// Usage policy: at most 1 request per second. Calls wait in one queue, so two lookups started together
+// (a search and a place name, say) still go out at least 1.1 s apart.
 let lastNominatim = 0;
-async function nominatim<T>(path: string): Promise<T> {
-  const wait = lastNominatim + 1100 - Date.now(); // usage policy: at most 1 request per second
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastNominatim = Date.now();
-  return getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { headers: { 'Accept-Language': 'en' } });
+let nominatimQueue: Promise<unknown> = Promise.resolve();
+function nominatim<T>(path: string): Promise<T> {
+  const run = nominatimQueue.then(async () => {
+    const wait = lastNominatim + 1100 - Date.now();
+    if (wait > 0) await sleep(wait);
+    lastNominatim = Date.now();
+    return getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { headers: { 'Accept-Language': 'en' } });
+  });
+  nominatimQueue = run.catch(() => undefined);
+  return run;
 }
 
 export const formatCoords = (lat: number, lng: number) =>
@@ -120,33 +131,106 @@ export async function searchPlace(query: string): Promise<{ lat: number; lng: nu
     const label = [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : undefined, p.country].filter(Boolean).join(', ');
     return { lat: p.latitude, lng: p.longitude, foundLocationName: label };
   }
-  // Open-Meteo only knows place names; Nominatim also finds addresses and landmarks.
+  // Open-Meteo only knows place names; Nominatim also finds addresses and landmarks. Cached, as its policy asks.
+  const key = `geotrace_search_${query.trim().toLowerCase()}`;
+  const hit = cacheGet<{ lat: number; lng: number; foundLocationName: string } | 'none'>(key);
+  if (hit) return hit === 'none' ? null : hit;
   const nm = await nominatim<{ lat: string; lon: string; display_name: string }[]>(
     `search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`);
-  if (!nm[0]) return null;
-  return { lat: +nm[0].lat, lng: +nm[0].lon, foundLocationName: nm[0].display_name.split(', ').slice(0, 3).join(', ') };
+  const found = nm[0] ? { lat: +nm[0].lat, lng: +nm[0].lon, foundLocationName: nm[0].display_name.split(', ').slice(0, 3).join(', ') } : null;
+  cacheSet(key, found ?? 'none');
+  return found;
 }
 
-// ---------- Hospitals, clinics and parks (Overpass) ----------
+// ---------- Hospitals, clinics and parks (Overpass, Nominatim as a fallback) ----------
 
 export interface OsmPlace { name: string; kind: 'Hospital' | 'Clinic' | 'Park'; lat: number; lng: number }
 
-export async function nearbyPlaces(lat: number, lng: number): Promise<OsmPlace[]> {
+export const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+export const PLACES_TTL_MS = 7 * 24 * 60 * 60 * 1000; // map data changes slowly
+export const PLACES_BUSY = 'The free map servers that list nearby hospitals, clinics and parks are not answering right now. The air report above does not depend on them. Please try again in a few minutes.';
+
+type OverpassRes = { remark?: string; elements?: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] };
+
+/** One Overpass server. Busy servers answer 429/502/504, an HTML error page with status 200, or JSON with a "remark" and no elements. */
+async function askOverpass(server: string, query: string): Promise<OverpassRes> {
+  if (isOffline()) throw new NetworkError();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(server, { method: 'POST', body: new URLSearchParams({ data: query }), signal: ctrl.signal });
+    if (!res.ok) throw new NetworkError(PLACES_BUSY);
+    const r = await res.json() as OverpassRes; // an HTML error page fails here
+    if (r.remark && !r.elements?.length) throw new NetworkError(PLACES_BUSY);
+    return r;
+  } catch (e) {
+    throw e instanceof NetworkError ? e : new NetworkError(isOffline() ? undefined : PLACES_BUSY);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const overpassToPlaces = (r: OverpassRes): OsmPlace[] => (r.elements ?? []).flatMap(e => {
+  const p = e.center ?? (e.lat != null && e.lon != null ? { lat: e.lat, lon: e.lon } : null);
+  if (!p || !e.tags?.name) return [];
+  const kind = e.tags.amenity === 'hospital' ? 'Hospital' : e.tags.amenity === 'clinic' ? 'Clinic' : 'Park';
+  return [{ name: e.tags['name:en'] || e.tags.name, kind, lat: p.lat, lng: p.lon } as OsmPlace];
+});
+
+/** Last resort: Nominatim's search, limited to a box about 11 km across. Two requests, queued at 1 per second. */
+async function nominatimPlaces(lat: number, lng: number): Promise<OsmPlace[]> {
+  const dLat = 0.05, dLng = 0.05 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const box = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map(v => v.toFixed(4)).join(',');
+  type Hit = { name?: string; category?: string; type?: string; lat: string; lon: string };
+  const out: OsmPlace[] = [];
+  for (const [word, kind, category] of [['hospital', 'Hospital', 'amenity'], ['park', 'Park', 'leisure']] as const) {
+    const hits = await nominatim<Hit[]>(`search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${word}`);
+    for (const h of hits) if (h.name && h.category === category && h.type === word) out.push({ name: h.name, kind, lat: +h.lat, lng: +h.lon });
+  }
+  return out;
+}
+
+export type PlacesSource = 'cache' | 'overpass' | 'nominatim';
+
+/** Cached places for a point (about 1 km cells), or null. */
+export function cachedPlaces(lat: number, lng: number): OsmPlace[] | null {
+  const hit = cacheGet<{ at: number; places: OsmPlace[] }>(`geotrace_places_${lat.toFixed(2)}_${lng.toFixed(2)}`);
+  return hit && Date.now() - hit.at < PLACES_TTL_MS ? hit.places : null;
+}
+
+/**
+ * Named hospitals, clinics and parks near a point. Order: the 7-day cache; each Overpass server in turn; the same
+ * round once more after a pause (`backoffMs`); then Nominatim. Throws a NetworkError with an honest message
+ * (PLACES_BUSY, or the offline message) when everything fails. Successful answers are cached, empty ones too.
+ */
+export async function nearbyPlaces(lat: number, lng: number, backoffMs = 1500): Promise<{ places: OsmPlace[]; source: PlacesSource }> {
+  const cached = cachedPlaces(lat, lng);
+  if (cached) return { places: cached, source: 'cache' };
+  const save = (places: OsmPlace[], source: PlacesSource) => {
+    cacheSet(`geotrace_places_${lat.toFixed(2)}_${lng.toFixed(2)}`, { at: Date.now(), places });
+    return { places, source };
+  };
   const a = `${lat.toFixed(5)},${lng.toFixed(5)}`;
   const query = `[out:json][timeout:10];(nwr["amenity"="hospital"]["name"](around:6000,${a});nwr["amenity"="clinic"]["name"](around:4000,${a});nwr["leisure"="park"]["name"](around:3000,${a}););out center tags 80;`;
-  type Res = { remark?: string; elements?: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags: Record<string, string> }[] };
-  const ask = (server: string) => getJSON<Res>(server, { method: 'POST', body: new URLSearchParams({ data: query }) }, 5000)
-    .then(r => (r.remark && !r.elements?.length ? Promise.reject(new NetworkError()) : r)); // busy: "remark", no elements
-  // Public Overpass servers are often busy: ask two instances at once and take the first answer (at most 5 s).
-  const r = await Promise.any([ask('https://overpass-api.de/api/interpreter'), ask('https://overpass.kumi.systems/api/interpreter')])
-    .catch((e: AggregateError) => { throw e.errors[0]; });
-  return (r.elements ?? []).flatMap(e => {
-    if (!e.tags) return [];
-    const p = e.center ?? (e.lat != null ? { lat: e.lat, lon: e.lon! } : null);
-    if (!p || !e.tags.name) return [];
-    const kind = e.tags.amenity === 'hospital' ? 'Hospital' : e.tags.amenity === 'clinic' ? 'Clinic' : 'Park';
-    return [{ name: e.tags['name:en'] || e.tags.name, kind, lat: p.lat, lng: p.lon } as OsmPlace];
-  });
+  for (let round = 0; round < 2; round++) {
+    if (round) await sleep(backoffMs);
+    for (const server of OVERPASS_SERVERS) {
+      try {
+        return save(overpassToPlaces(await askOverpass(server, query)), 'overpass');
+      } catch {
+        if (isOffline()) throw new NetworkError();
+      }
+    }
+  }
+  try {
+    return save(await nominatimPlaces(lat, lng), 'nominatim');
+  } catch {
+    throw new NetworkError(isOffline() ? undefined : PLACES_BUSY);
+  }
 }
 
 // ---------- Satellite picture ----------
