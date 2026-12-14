@@ -3,6 +3,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import Globe from 'react-globe.gl';
 import { analyzeLocationByCoordinates, geocodeLocation, getCityHealthSnapshot, NetworkError } from '../services/geoService';
 import { currentAqiMany } from '../services/airData';
+import { aqiColor } from '../services/aqi';
 import type { LocationAnalysisResult, Facility, CityHealthSnapshot } from '../types';
 import { LocationReport } from '../components/LocationReport';
 import { CityHealthReport } from '../components/CityHealthReport';
@@ -12,12 +13,10 @@ import { majorCities, dotCities, City } from '../data/cities';
 import { BackButton } from '../components/BackButton';
 
 // Flat dots coloured by the live AQI of world cities (one request, cached for an hour).
-const dotColor = (aqi: number) => (aqi <= 50 ? '#10b981' : aqi <= 100 ? '#fbbf24' : aqi <= 200 ? '#f97316' : '#ef4444');
+const dotColor = aqiColor;
 const DOTS_KEY = 'geotrace_city_dots';
 
-// Persistent cache of reports. Live air data changes, so entries expire after an hour.
-const CACHE_KEY = 'geotrace_analysis_cache_v2';
-const CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_TTL_MS = 60 * 60 * 1000; // globe dots
 const friendly = (err: unknown, fallback: string) => (err instanceof NetworkError ? err.message : fallback);
 
 export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
@@ -45,31 +44,6 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [panelTitle, setPanelTitle] = useState('Analysis');
   const [facilityPoints, setFacilityPoints] = useState<any[]>([]);
   const language = 'English';
-
-  // Load cache from localStorage
-  const getCache = useCallback(() => {
-    try {
-      const cached = localStorage.getItem(CACHE_KEY);
-      const all = cached ? JSON.parse(cached) : {};
-      const fresh: Record<string, any> = {};
-      for (const [k, v] of Object.entries<any>(all)) if (v && Date.now() - v.at < CACHE_TTL_MS) fresh[k] = v.value;
-      return fresh;
-    } catch {
-      return {};
-    }
-  }, []);
-
-  const setCache = useCallback((key: string, value: any) => {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      const cache = raw ? JSON.parse(raw) : {};
-      for (const k of Object.keys(cache)) if (!cache[k] || Date.now() - cache[k].at >= CACHE_TTL_MS) delete cache[k];
-      cache[key] = { at: Date.now(), value };
-      localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-    } catch (e) {
-      console.warn("Cache storage full or unavailable");
-    }
-  }, [getCache]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -124,24 +98,14 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       globeEl.current.pointOfView({ lat, lng, altitude: 0.4 }, 1000);
     }
 
-    const cacheKey = `loc_${lat.toFixed(2)}_${lng.toFixed(2)}`;
     setClickedCoords({ lat, lng });
     setAnalysisType('location');
     openPanel(locationName || 'Loading...');
 
-    const cache = getCache();
-    if (cache[cacheKey]) {
-        setLocationAnalysis(cache[cacheKey]);
-        setPanelTitle(cache[cacheKey].result.locationName);
-        setIsLoading(false);
-        return;
-    }
-    
     try {
       const { analysis, imageUrl } = await analyzeLocationByCoordinates(lat, lng, language, locationName);
       // The panel reads { result, imageUrl }; the old code stored { analysis, imageUrl }, so the report never showed.
       const entry = { result: analysis, imageUrl };
-      setCache(cacheKey, entry);
       setLocationAnalysis(entry);
       setPanelTitle(analysis.locationName);
     } catch (err) {
@@ -149,7 +113,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, getCache, setCache]);
+  }, [isLoading]);
 
   const startCityAnalysis = useCallback(async (city: City) => {
     if (isLoading) return;
@@ -157,28 +121,19 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         globeEl.current.pointOfView({ lat: city.lat, lng: city.lng, altitude: 0.35 }, 1200);
     }
 
-    const cacheKey = `city_${city.name}`;
     setClickedCoords({ lat: city.lat, lng: city.lng });
     setAnalysisType('city');
     openPanel(city.name);
 
-    const cache = getCache();
-    if (cache[cacheKey]) {
-        setCitySnapshot(cache[cacheKey]);
-        setIsLoading(false);
-        return;
-    }
-
     try {
         const snapshot = await getCityHealthSnapshot(city.name, city.country, language);
-        setCache(cacheKey, snapshot);
         setCitySnapshot(snapshot);
     } catch (err) {
         setError(friendly(err, "Sorry, we could not load this city's report. Please try again."));
     } finally {
         setIsLoading(false);
     }
-  }, [isLoading, getCache, setCache]);
+  }, [isLoading]);
 
   const handleGlobeClick = useCallback(({ lat, lng }: { lat: number, lng: number }) => {
     startLocationAnalysis(lat, lng);
