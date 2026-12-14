@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchAirMany, NetworkError, type AirLite } from '../services/airData';
 import { dailySeries } from '../services/explore';
+import { modelGap } from '../services/aqi';
 import { displayName, type SavedPlace } from '../services/accounts';
 import { DailyTrend } from './charts';
 import { AqiBadge, ErrorState, Skeleton, StaleNote } from './ui';
 
 const MAX_LINES = 6;
-const gap = (c: AirLite['current']) => [c.pm2_5, c.pm10, c.nitrogen_dioxide, c.ozone].every(v => v === 0);
 const fmt = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 /** Your saved places side by side: the AQI now and over the last 30 days, from one Open-Meteo request. */
@@ -25,7 +25,7 @@ const SavedComparison: React.FC<{ places: SavedPlace[] }> = ({ places }) => {
   const rows = places.map((p, i) => {
     const air = state.airs[i];
     const days = air ? dailySeries(air) : [];
-    const missing = !air || gap(air.current);
+    const missing = !air || modelGap(air.current);
     const worst = days.reduce<{ date: string; aqi: number } | null>((w, d) => (!w || d.aqi > w.aqi ? d : w), null);
     return {
       p, days, missing, worst,
