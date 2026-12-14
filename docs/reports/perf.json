@@ -1,0 +1,13 @@
+{
+ "date": "2026-12-15",
+ "how": "vite preview of each build, Chrome, assets already in the HTTP cache, guest with London as home, saved air answers cleared before each load. content = ms from navigation until the AQI number (dashboard) or the globe canvas (map) is on screen; tti = after the last long task once the main thread has been quiet for 500 ms. The protected intro always shows for 4,500 ms first, so 4,500 ms is the floor.",
+ "before": { "commit": "40a363e",
+  "dashboard": { "cpu_1x": [{ "content": 5217, "tti": 5217 }, { "content": 4712, "tti": 4712 }], "cpu_4x": [{ "content": 4761, "tti": 4761 }] },
+  "map": { "cpu_1x": [{ "content": 4896, "tti": 5103 }, { "content": 4927, "tti": 5099 }], "cpu_4x": [{ "content": 4957, "tti": 5318, "long_tasks_after_intro_ms": 470 }] } },
+ "after": {
+  "dashboard": { "cpu_1x": [{ "content": 4627, "tti": 4627 }, { "content": 4665, "tti": 4665 }], "cpu_4x": [{ "content": 4632, "tti": 4632 }] },
+  "map": { "cpu_1x": [{ "content": 4866, "tti": 5081 }], "cpu_4x": [{ "content": 4985, "tti": 5435, "long_tasks_after_intro_ms": 486 }, { "content": 4960, "tti": 5401, "long_tasks_after_intro_ms": 448 }] } },
+ "changes": ["The dashboard's air data and the map's code and city values are fetched while the intro plays", "Setup, Saved, Profile, Settings, About and More load on first visit instead of at start-up", "Saved-place comparison charts load only when asked for"],
+ "bundle_kb": { "main_before": 464.4, "main_after": 457.6 },
+ "reading": "Dashboard: the live data is ready when the intro ends, so it shows 50 to 550 ms sooner (about 130 ms sooner on the 4x slower CPU). Map: unchanged within noise. Its code is now parsed during the intro, but the 3D globe still takes 300 to 350 ms to build on a slow CPU right after the intro, and the intro cannot be changed."
+}
