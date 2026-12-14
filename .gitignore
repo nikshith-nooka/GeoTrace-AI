@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local data and environments
+.env
+.env.*
+ml/.venv
+ml/data
+__pycache__
+.archify/
