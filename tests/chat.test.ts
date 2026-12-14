@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { intentOf, placeIn, reply, retrieve } from '../services/chat';
+import { EMERGENCY, NO_DIAGNOSIS, NOT_SURE, NOTES } from '../data/notes';
+import sydney from './fixtures/air-sydney.json';
+
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+describe('routing', () => {
+  it('sends live questions to live data and general ones to the notes', () => {
+    expect(intentOf('Is it safe to run?')).toBe('live');
+    expect(intentOf('What is the air quality in Tokyo')).toBe('live');
+    expect(intentOf('Is it safe to run when the air is polluted?')).toBe('notes');
+    expect(intentOf('Explain PM2.5 levels')).toBe('notes');
+    expect(intentOf('When is the best time to go out in Chennai?')).toBe('forecast');
+    expect(intentOf("Today's health tip")).toBe('tip');
+  });
+  it('puts safety first', () => {
+    expect(intentOf("I can't breathe")).toBe('emergency');
+    expect(intentOf('my mum has chest pain after the smog')).toBe('emergency');
+    expect(intentOf('Do I have asthma?')).toBe('diagnosis');
+    expect(intentOf('which medicine for a smog cough')).toBe('diagnosis');
+  });
+  it('reads the place out of a question', () => {
+    expect(placeIn('Is it safe to run in New York today?')).toBe('New York');
+    expect(placeIn('best time for a walk in Chennai?')).toBe('Chennai');
+    expect(placeIn('how is the air here')).toBeNull();
+    expect(placeIn('what about tomorrow in the morning')).toBeNull();
+  });
+});
+
+describe('answers', () => {
+  it('never diagnoses and points emergencies to emergency services', async () => {
+    expect(await reply('Do I have COPD?')).toBe(NO_DIAGNOSIS);
+    expect(await reply('my friend is struggling to breathe')).toBe(EMERGENCY);
+    expect(NO_DIAGNOSIS).toMatch(/cannot diagnose/);
+    expect(EMERGENCY).toMatch(/emergency number/);
+  });
+  it('finds the right note for a reworded question', async () => {
+    const [top] = await retrieve('will a cloth mask stop fine particles');
+    expect(top.note.id).toBe('masks');
+    expect(await reply('Explain PM2.5 levels')).toBe(NOTES.find(n => n.id === 'pm25')!.answer);
+  });
+  it('turns away off-topic questions politely', async () => {
+    expect(await reply('what is the capital of France')).toBe(NOT_SURE);
+  });
+  it('answers live questions with the real AQI for the named place', async () => {
+    const f = vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () =>
+      (url.includes('geocoding') ? { results: [{ name: 'Perth', latitude: -31.95, longitude: 115.86, admin1: 'Western Australia', country: 'Australia' }] } : sydney) }) as Response);
+    vi.stubGlobal('fetch', f);
+    const text = await reply('Is it safe to run in Perth?');
+    expect(text).toContain(`US AQI is ${sydney.current.us_aqi}`);
+    expect(text).toContain('Perth, Western Australia, Australia');
+    expect(text).toContain('Copernicus');
+  });
+  it('uses the last place looked at when no place is named, and degrades when offline', async () => {
+    localStorage.setItem('geotrace_last_place', JSON.stringify({ name: 'Sydney', lat: -33.87, lng: 151.21 }));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => sydney }) as Response));
+    expect(await reply('Is it safe to run?')).toContain('Right now in Sydney');
+    vi.stubGlobal('navigator', { onLine: false });
+    const off = await reply('Is it safe to run?');
+    expect(off).toMatch(/offline/);
+    expect(off).toMatch(/general tip/);
+  });
+});
