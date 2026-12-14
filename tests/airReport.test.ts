@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import delhi from './fixtures/air-new-delhi.json';
 import sydney from './fixtures/air-sydney.json';
 import type { AirData } from '../services/airData';
-import { buildCitySnapshot, buildLocationAnalysis, cleanAirScore, dailyAqi, forecastSeries, hazardsFor, next24, pickFacilities } from '../services/airReport';
+import { buildCitySnapshot, buildLocationAnalysis, cleanAirScore, dailyAqi, forecastSeries, hazardsFor, next24, nowIndex, pickFacilities } from '../services/airReport';
 import { category } from '../services/aqi';
 
 // Real Open-Meteo responses saved on 2026-12-14 (Copernicus CAMS data, CC BY 4.0).
@@ -38,6 +38,11 @@ describe('forecast helpers', () => {
     const f = forecastSeries(S, 24, 3);
     expect(f.length).toBe(9);
     expect(f[0].time).toBe(S.current.time.slice(11, 16));
+  });
+  it('starts from the latest hour, not the first, when every hour is already past', () => {
+    const late = structuredClone(S);
+    late.current.time = '2027-01-01T05:00';
+    expect(nowIndex(late)).toBe(late.hourly.time.length - 1);
   });
   it('finds the cleanest and worst hour ahead', () => {
     const { best, worst } = next24(S);
