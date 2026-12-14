@@ -1,5 +1,7 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { aqiColor } from '../services/aqi';
+import { nearbyFacilities, NetworkError } from '../services/geoService';
 import { LocationAnalysisResult, Facility } from '../types';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts';
 
@@ -10,19 +12,30 @@ interface LocationReportProps {
   onFacilitiesFound: (facilities: Facility[]) => void;
 }
 
-export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacilitiesFound }) => {
+export const LocationReport: React.FC<LocationReportProps> = ({ result, coords, onFacilitiesFound }) => {
+  // Places load on their own, so a busy places server never holds up the air report.
+  const [facilities, setFacilities] = useState(result.facilities);
+  const [placesState, setPlacesState] = useState<'idle' | 'loading' | 'error'>(result.facilitiesPending ? 'loading' : 'idle');
+  const [placesError, setPlacesError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (result.facilities) {
-      onFacilitiesFound(result.facilities);
-    }
-  }, [result.facilities, onFacilitiesFound]);
+    setFacilities(result.facilities);
+    setPlacesState(result.facilitiesPending ? 'loading' : 'idle');
+  }, [result]);
+  useEffect(() => {
+    if (!result.facilitiesPending && attempt === 0) return;
+    let live = true;
+    setPlacesState('loading');
+    nearbyFacilities(coords.lat, coords.lng)
+      .then(r => { if (live) { setFacilities(r.facilities); setPlacesState('idle'); } })
+      .catch(e => { if (live) { setPlacesError(e instanceof NetworkError ? e.message : 'Nearby places could not be loaded.'); setPlacesState('error'); } });
+    return () => { live = false; };
+  }, [result, coords.lat, coords.lng, attempt]);
+  useEffect(() => {
+    onFacilitiesFound(facilities);
+  }, [facilities, onFacilitiesFound]);
 
-  const getAqiColor = (aqi: number) => {
-    if (aqi <= 50) return '#10b981';
-    if (aqi <= 100) return '#f59e0b';
-    if (aqi <= 200) return '#f97316';
-    return '#ef4444';
-  };
+  const getAqiColor = aqiColor;
 
   // Live forecast from the report (the old version made these numbers up from the current AQI).
   const predictionData = result.forecast ?? [];
@@ -158,10 +171,14 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
         <div className="space-y-4 pb-10">
            <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Nearby Hospitals, Clinics &amp; Parks</h4>
            <div className="space-y-2">
-              {result.facilities.length === 0 && (
-                <p className="text-xs text-slate-400 italic py-4 text-center">{result.facilitiesUnavailable ? 'The free map service for nearby places is busy right now. Please try again in a minute.' : 'No named hospitals, clinics or parks found close by.'}</p>
+              {placesState === 'loading' && <p className="text-xs text-slate-500 py-4 text-center">Looking for nearby places. The free map servers can be slow.</p>}
+              {placesState === 'error' && (
+                <div className="text-xs text-slate-600 py-4 text-center space-y-2"><p>{placesError}</p><button onClick={() => setAttempt(a => a + 1)} className="underline font-bold">Try again</button></div>
               )}
-              {result.facilities.map((f, i) => (
+              {placesState === 'idle' && facilities.length === 0 && (
+                <p className="text-xs text-slate-400 italic py-4 text-center">No named hospitals, clinics or parks found close by.</p>
+              )}
+              {placesState === 'idle' && facilities.map((f, i) => (
                  <div key={i} className="flex items-center gap-4 p-4 rounded-xl border border-slate-100 bg-white hover:border-sky-100 hover:shadow-sm transition-all">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] ${f.type === 'Hospital' ? 'bg-rose-50 text-rose-500' : 'bg-emerald-50 text-emerald-500'}`}>
                        {f.type[0]}
