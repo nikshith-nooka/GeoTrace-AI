@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 // Node builds of the same models the browser uses, so tests exercise the real embeddings.
 import { resolve } from 'node:path';
 import { env, pipeline } from '@huggingface/transformers';
@@ -18,3 +19,8 @@ const store = new Map<string, string>();
   key: (i: number) => [...store.keys()][i] ?? null,
   get length() { return store.size; },
 };
+
+// Saved public-service answers live in memory and IndexedDB: forget them after every test, as localStorage.clear() used to.
+import { afterEach } from 'vitest';
+import { clearHttpCache, persisted } from '../services/http';
+afterEach(async () => { clearHttpCache(); await persisted(); });
