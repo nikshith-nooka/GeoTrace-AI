@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { intentOf, placeIn, reply, retrieve } from '../services/chat';
+import { expandAbbreviations, intentOf, placeIn, reply, retrieve } from '../services/chat';
 import { EMERGENCY, NO_DIAGNOSIS, NOT_SURE, NOTES } from '../data/notes';
 import { clearHttpCache } from '../services/http';
 import sydney from './fixtures/air-sydney.json';
@@ -14,6 +14,18 @@ describe('routing', () => {
     expect(intentOf('Explain PM2.5 levels')).toBe('notes');
     expect(intentOf('When is the best time to go out in Chennai?')).toBe('forecast');
     expect(intentOf("Today's health tip")).toBe('tip');
+  });
+  it('treats a yes-or-no outdoor plan as a live question, unless it is about air in general', () => {
+    expect(intentOf('is it okay to take the dog for a walk in Pune')).toBe('live');
+    expect(intentOf('fine to go out for a run now?')).toBe('live');
+    expect(intentOf('is it a good idea to cycle today')).toBe('live');
+    expect(intentOf('is it ok to go for a run when the air is polluted')).toBe('notes');
+  });
+  it('spells out WHO and EPA but leaves the question word alone', () => {
+    expect(expandAbbreviations('the who guideline for pm10')).toBe('the World Health Organization (WHO) guideline for pm10');
+    expect(expandAbbreviations("what's who's level for no2")).toContain('World Health Organization (WHO)');
+    expect(expandAbbreviations('who is most at risk')).toBe('who is most at risk');
+    expect(expandAbbreviations('what does epa say')).toBe('what does US Environmental Protection Agency (EPA) say');
   });
   it('puts safety first', () => {
     expect(intentOf("I can't breathe")).toBe('emergency');
