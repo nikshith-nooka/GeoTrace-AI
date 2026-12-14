@@ -30,6 +30,8 @@ export interface LocationAnalysisResult {
   hourly?: { time: string; aqi: number }[]; // every hour from now for the next 24 h (local times)
   updated?: string; // local time of the reading, from the data source
   dataGap?: boolean; // the model returned exactly 0 for every main pollutant (missing data, not clean air)
+  fetchedAt?: number; // when the answer was fetched (ms since 1970)
+  stale?: boolean; // an older saved answer, shown because the live service could not be reached
 }
 
 export interface CityHealthSnapshot {
