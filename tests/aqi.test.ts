@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { band, category, level, shortName } from '../services/aqi';
+import { aqiColor, band, category, level, shortName } from '../services/aqi';
 
 describe('EPA AQI categories', () => {
   it('uses the EPA band edges', () => {
@@ -22,5 +22,8 @@ describe('EPA AQI categories', () => {
     expect([0, 75, 125, 175, 250, 400].map(level)).toEqual([0, 1, 2, 3, 4, 5]);
     for (const a of [10, 75, 125, 175, 250, 400]) expect(band(a).advice.length).toBeGreaterThan(20);
     expect(shortName('Unhealthy for Sensitive Groups')).toBe('Unhealthy (Sensitive)');
+  });
+  it('colours each band with its own EPA colour (101-150 orange and 151-200 red are not the same)', () => {
+    expect([25, 75, 125, 175, 250, 400].map(aqiColor)).toEqual(['#00e400', '#ffff00', '#ff7e00', '#ff0000', '#8f3f97', '#7e0023']);
   });
 });
