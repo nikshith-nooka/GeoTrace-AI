@@ -25,10 +25,10 @@ const IntroSplash: React.FC = () => {
   }, []);
 
   const bootMessages = [
-    "Establishing Satellite Link...",
-    "Synchronizing Atmospheric Sensors...",
-    "Calibrating Neural Mapping...",
-    "Protocols Active. Welcome."
+    "Loading the globe...",
+    "Getting ready for live air data...",
+    "Almost ready...",
+    "Welcome."
   ];
 
   return (
