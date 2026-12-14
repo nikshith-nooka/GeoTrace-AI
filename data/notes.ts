@@ -61,7 +61,7 @@ export const NOTES: Note[] = [
     answer: 'In winter, cold air near the ground is often trapped under warmer air above (an inversion), so smoke and exhaust cannot rise and spread. More heating and burning add to it. That is why winter mornings and evenings in many cities are the smoggiest times.' },
   { id: 'weather', examples: ['Does rain clean the air?', 'Does wind reduce pollution?', 'How does weather affect air quality?'],
     answer: 'Rain washes particles out of the air and wind spreads pollution out, so air is often cleaner after rain or on windy days. Still, hot, sunny days raise ozone, and calm, cold, foggy days trap smoke and particles.' },
-  { id: 'time-of-day', examples: ['What time of day is the air cleanest?', 'Is morning air cleaner?', 'When is the best time to go outside?'],
+  { id: 'time-of-day', examples: ['What time of day is the air cleanest?', 'Is morning air cleaner?', 'When is the best time to go outside?', 'Why is pollution worse at night?', 'Is the air worse in the evening or the morning?'],
     answer: 'It depends on the place. Particles are often highest in the evening and early morning (traffic, cooking, heating and calm air), while ozone peaks on sunny afternoons. The forecast on the dashboard shows the cleanest hours for the place you last looked at.' },
   { id: 'who', examples: ['What are the WHO air quality guidelines?', 'What is a safe level of pollution?', 'What does WHO recommend for PM2.5?'],
     answer: 'The WHO 2021 guidelines are: PM2.5 15 µg/m³ per day and 5 per year; PM10 45 per day and 15 per year; nitrogen dioxide 25 per day and 10 per year; ozone 100 over 8 hours. There is no level of fine particles with zero risk, so lower is always better.' },
