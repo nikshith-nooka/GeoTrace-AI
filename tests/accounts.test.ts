@@ -96,8 +96,8 @@ describe('saved places and history belong to one person', () => {
     expect(displayName(saved)).toBe("Mum's flat");
     await updatePlace(b.id, { label: '', alertAt: null });
     expect(displayName((await listPlaces('saved')).find(p => p.id === b.id)!)).toBe('B');
-    expect(await findSaved({ name: 'x', lat: 3.001, lng: 3.001 })).toMatchObject({ id: c.id });
-    expect(await findSaved({ name: 'x', lat: 9, lng: 9 })).toBeNull();
+    expect(await findSaved({ lat: 3.001, lng: 3.001 })).toMatchObject({ id: c.id });
+    expect(await findSaved({ lat: 9, lng: 9 })).toBeNull();
     await createAccount('other@example.com', 'Other', 'password-1');
     expect(await updatePlace(b.id, { note: 'not mine' })).toBe(false); // another account's place is left alone
   });
