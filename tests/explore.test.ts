@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import delhi from './fixtures/air-new-delhi.json';
 import sydney from './fixtures/air-sydney.json';
 import type { AirData } from '../services/airData';
-import { categoryCounts, currentPollutants, dailySeries, filterWorld, hourProfile, pollutantSummary, worldRows } from '../services/explore';
+import { timesGuideline, categoryCounts, currentPollutants, dailySeries, filterWorld, hourProfile, pollutantSummary, worldRows } from '../services/explore';
 import { dailyAqi } from '../services/airReport';
 import { dotCities, majorCities } from '../data/cities';
 
@@ -57,5 +57,10 @@ describe('30-day exploration', () => {
     const co = rows.find(r => r.name === 'CO')!;
     expect(co.unit).toBe('mg/m³');
     expect(co.value).toBeCloseTo(S.current.carbon_monoxide! / 1000, 1);
+  });
+  it('always shows a guideline ratio with one decimal', () => {
+    expect(timesGuideline(1)).toBe('1.0×');
+    expect(timesGuideline(45 / 45)).toBe('1.0×');
+    expect(timesGuideline(2.44)).toBe('2.4×');
   });
 });
