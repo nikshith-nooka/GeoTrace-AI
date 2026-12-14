@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useSession } from '../services/accounts';
+import { AlertWatcher } from './AlertWatcher';
 import { saveProfile, useProfile } from '../services/profile';
 import { BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, GaugeIcon, GlobeIcon, InfoIcon, MenuIcon, MoonIcon, SearchListIcon, SettingsIcon, SunIcon, UserIcon } from './icons';
 
@@ -50,6 +51,7 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
   const { pathname } = useLocation();
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink">
+      <AlertWatcher />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-[300] focus:top-3 focus:left-3 btn btn-primary">Skip to content</a>
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-line bg-surface px-3 py-5 z-40">
         <Link to="/dashboard" className="px-2 mb-7" aria-label="GeoTrace dashboard"><Wordmark /></Link>
