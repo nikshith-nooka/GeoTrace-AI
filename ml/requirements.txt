@@ -1,0 +1,4 @@
+# Python 3.12. Only the offline ML pipeline in ml/ needs these; the app itself is plain Node + browser.
+numpy==2.5.5
+pillow==13.0.0
+scikit-learn==1.10.0
