@@ -183,17 +183,17 @@
    },
    {
     "threshold": 0.575,
-    "top1": 0.333,
+    "top1": 0.3,
     "top3": 0.9,
-    "turned_away": 0.667,
+    "turned_away": 0.7,
     "off_topic_turned_away": "7/8",
     "off_ok": 0.875
    },
    {
     "threshold": 0.6,
-    "top1": 0.267,
+    "top1": 0.233,
     "top3": 0.9,
-    "turned_away": 0.733,
+    "turned_away": 0.767,
     "off_topic_turned_away": "7/8",
     "off_ok": 0.875
    },
@@ -446,19 +446,19 @@
    "q": "what should sensitive people do when it is moderate",
    "expected": "moderate",
    "got": "sensitive",
-   "score": 0.599
+   "score": 0.598
   },
   {
    "q": "is smog dangerous for babies and toddlers",
    "expected": "children",
    "got": "pregnancy",
-   "score": 0.769
+   "score": 0.768
   },
   {
    "q": "who counts as a sensitive group for air quality",
    "expected": "sensitive",
    "got": "who",
-   "score": 0.63
+   "score": 0.629
   }
  ],
  "routing": {
