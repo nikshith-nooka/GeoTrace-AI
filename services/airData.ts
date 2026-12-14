@@ -142,6 +142,26 @@ export async function searchPlace(query: string): Promise<{ lat: number; lng: nu
   return found;
 }
 
+const suggestCache = new Map<string, { name: string; lat: number; lng: number }[]>();
+
+/**
+ * Up to 5 place-name suggestions while typing, from the Open-Meteo Geocoding API only (Nominatim's policy does not
+ * allow search-as-you-type). Cached for this visit. Callers debounce; queries under 2 letters return nothing.
+ */
+export async function suggestPlaces(query: string): Promise<{ name: string; lat: number; lng: number }[]> {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  if (suggestCache.has(q)) return suggestCache.get(q)!;
+  const om = await getJSON<{ results?: OMPlace[] }>(
+    `https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=${encodeURIComponent(q)}`, {}, 8000);
+  const out = (om.results ?? []).map(p => ({
+    name: [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : undefined, p.country].filter(Boolean).join(', '),
+    lat: p.latitude, lng: p.longitude,
+  }));
+  suggestCache.set(q, out);
+  return out;
+}
+
 // ---------- Hospitals, clinics and parks (Overpass, Nominatim as a fallback) ----------
 
 export interface OsmPlace { name: string; kind: 'Hospital' | 'Clinic' | 'Park'; lat: number; lng: number }
