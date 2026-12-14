@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { suggestPlaces, fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
+import { currentAqiManyWithTime, liteAqi, suggestPlaces, fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
 import sydney from './fixtures/air-sydney.json';
 
 const respond = (body: unknown, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }) as Response);
@@ -19,6 +19,23 @@ describe('reading coordinates', () => {
     expect((x1 + x2) / 2).toBeCloseTo(77.21, 3);
     expect((y1 + y2) / 2).toBeCloseTo(28.61, 3);
     expect(u.searchParams.get('size')).toBe('800,450');
+  });
+});
+
+describe('many places at once (Saved and Search)', () => {
+  it('hides the AQI and flags missing data when every main pollutant reads exactly 0', async () => {
+    const zero = { time: '2026-12-15T10:00', us_aqi: 12, pm2_5: 0, pm10: 0, nitrogen_dioxide: 0, ozone: 0 };
+    const real = { time: '2026-12-15T15:30', us_aqi: 160, pm2_5: 70, pm10: 90, nitrogen_dioxide: 30, ozone: 0 };
+    expect(liteAqi(zero)).toEqual({ aqi: null, missing: true });
+    expect(liteAqi(real)).toEqual({ aqi: 160, missing: false });
+    expect(liteAqi(undefined)).toEqual({ aqi: null, missing: false });
+    const f = respond([{ current: zero }, { current: real }, {}]);
+    vi.stubGlobal('fetch', f);
+    const r = await currentAqiManyWithTime([{ lat: 51.5, lng: -0.1 }, { lat: 28.6, lng: 77.2 }, { lat: 0, lng: 0 }]);
+    expect(r.aqis).toEqual([null, 160, null]);
+    expect(r.missing).toEqual([true, false, false]);
+    expect(r.times).toEqual(['2026-12-15T10:00', '2026-12-15T15:30', null]);
+    expect(new URL((f.mock.calls[0] as unknown[])[0] as string).searchParams.get('current')).toBe('us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone');
   });
 });
 
