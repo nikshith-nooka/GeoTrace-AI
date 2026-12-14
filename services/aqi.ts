@@ -46,5 +46,10 @@ export const WHO = {
   carbon_monoxide: { day: 4 },
 } as const;
 
+type Main = { pm2_5?: number | null; pm10?: number | null; nitrogen_dioxide?: number | null; ozone?: number | null };
+
+/** True when PM2.5, PM10, NO2 and ozone are all exactly 0: the model's data is missing, not the air perfectly clean. */
+export const modelGap = (c: Main) => [c.pm2_5, c.pm10, c.nitrogen_dioxide, c.ozone].every(v => v === 0);
+
 /** "Unhealthy for Sensitive Groups" is long for a chart label; the app shows the short form where space is tight. */
 export const shortName = (c: AqiCategory) => (c === 'Unhealthy for Sensitive Groups' ? 'Unhealthy (Sensitive)' : c);
