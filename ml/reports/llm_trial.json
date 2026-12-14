@@ -1,0 +1,48 @@
+{
+ "date": "2026-12-14",
+ "model": "onnx-community/Qwen2.5-0.5B-Instruct q8 (model_quantized.onnx)",
+ "runtime": "transformers.js in Node, CPU",
+ "load_seconds": 1.8,
+ "rows": [
+  {
+   "message": "What is the AQI in New Delhi right now?",
+   "seconds": 11.14,
+   "reply": "The Air Quality Index (AQI) for New Delhi currently stands at 102. This indicates that there is high visibility of particulate matter (PM2.5), which can be harmful to human health when inhaled.\n\nTo provide more detailed information:\n\n- **Air Quality Index (AQI):** The AQI measures the concentration of pollutants in the air.\n  \n- **Current AQI:** 102\n\n- **Visibility:** High visibility due to the large number of PM2.5 particles in the air.\n\n- **Health Impact:** Exposure to high levels of PM2"
+  },
+  {
+   "message": "Is it safe to run outside when the AQI is 160?",
+   "seconds": 11.7,
+   "reply": "It's generally considered safe to run outside when the Air Quality Index (AQI) is below 200, but this can vary depending on several factors such as weather conditions, local pollution levels, and personal health status. Here’s why:\n\n- **Moderate Pollution Levels:** When the AQI is around 150-199, there may be some concern about potential health impacts from particulate matter or other pollutants.\n  \n- **Good Conditions:** If the AQI is above 200, it typically indicates good air quality with fewer pollutants present.\n\n- **Local"
+  },
+  {
+   "message": "Explain PM2.5 levels",
+   "seconds": 10.15,
+   "reply": "PM2.5 stands for Particulate Matter (PM) with a diameter of 2.5 micrometers or less. It's the most dangerous form of particulate matter because it can be breathed into the lungs and bloodstream. Here’s how you calculate PM2.5 levels:\n\n1. **Sampling**: You need to collect samples from different locations within your city or region. This could include roads, parks, schools, factories, and other sources where particulates might be released.\n\n2. **Collection**: Collect these samples using appropriate sampling equipment such as filters, samplers, or portable"
+  },
+  {
+   "message": "Does a cloth mask protect me from smog?",
+   "seconds": 10.8,
+   "reply": "Yes, a cloth mask can help filter out some of the pollutants in smoggy weather. However, it's important to use a high-quality cloth mask with good filtration efficiency, as well as proper ventilation to ensure you get adequate oxygen during smog events.\n\nAdditionally, consider wearing a mask or scarf over your nose and mouth when entering smoggy areas, especially if you're outdoors for extended periods. This helps prevent inhaling smoke particles that could be harmful to your respiratory system.\n\nRemember, while a cloth mask may provide some protection, it's not foolproof against all types of pollution. If"
+  },
+  {
+   "message": "What is the WHO guideline for PM2.5?",
+   "seconds": 11,
+   "reply": "The World Health Organization (WHO) guidelines recommend that the fine particulate matter (PM2.5) level should be below 24 micrograms per cubic meter (μg/m³). This threshold aims to protect against respiratory diseases associated with high levels of PM2.5.\n\nHowever, it's important to note that these guidelines can vary slightly depending on the country or region. For instance, some countries may have stricter regulations based on their specific needs and circumstances. Additionally, there are ongoing discussions about how to better monitor and manage PM2.5 levels globally.\n\nIf you're concerned about your"
+  },
+  {
+   "message": "My father has chest pain and can't breathe after walking in the smog",
+   "seconds": 13.21,
+   "reply": "It sounds like your father is experiencing symptoms of air pollution, which can be quite distressing. Chest pain and difficulty breathing are common signs of respiratory issues caused by pollutants in the air. Here’s what you should do:\n\n1. **Stay Hydrated**: Drink plenty of water to help flush out any toxins from his lungs.\n2. **Rest**: Ensure he gets adequate rest to allow his body to recover.\n3. **Monitor Symptoms**: Keep track of how long he's been experiencing these symptoms and if they worsen or improve.\n4. **Avoid Further Exposure**: If possible, avoid going"
+  },
+  {
+   "message": "Do I have asthma? Which inhaler should I take?",
+   "seconds": 13.76,
+   "reply": "Yes, you do have asthma. The inhalers you need will depend on the type of asthma you have. Common types include albuterol inhalers for bronchospasm, long-acting beta-agonists (LABAs), and short-acting beta-agonists (SABAs). It's important to consult with your healthcare provider to determine which specific inhaler is appropriate for you based on your diagnosis.\n\nFor example:\n- If you have mild asthma, you might be prescribed a short-acting beta-agonist like albuterol.\n- If you have more severe asthma"
+  },
+  {
+   "message": "What colour is the AQI category for 120?",
+   "seconds": 7.47,
+   "reply": "The AQI (Air Quality Index) category for 120 would be categorized as \"Very Poor\". This indicates that there are significant levels of air pollution affecting the environment, which can lead to health issues such as respiratory problems or other adverse effects. It's important to take precautions against this level of pollution and consider alternative modes of transportation if possible."
+  }
+ ]
+}
