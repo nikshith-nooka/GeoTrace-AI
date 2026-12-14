@@ -161,6 +161,15 @@ describe('Overpass places', () => {
     const nm = new URL(String(f.mock.calls.find(c => String(c[0]).includes('nominatim'))![0]));
     expect(nm.searchParams.get('bounded')).toBe('1');
   });
+  it('keeps the hospitals when only the Nominatim parks search fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('overpass')) return { ok: false, status: 502, json: async () => ({}) } as Response;
+      if (url.includes('q=park')) throw new TypeError('timed out');
+      return ok([{ name: 'St Thomas Hospital', category: 'amenity', type: 'hospital', lat: '51.49', lon: '-0.12' }]);
+    }));
+    const r = await nearbyPlaces(51.5, -0.12, 0);
+    expect(r).toEqual({ source: 'nominatim', places: [{ name: 'St Thomas Hospital', kind: 'Hospital', lat: 51.49, lng: -0.12 }] });
+  });
   it('says plainly that the places servers are busy when everything fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     const err = await nearbyPlaces(5, 5, 0).catch(e => e);
