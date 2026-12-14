@@ -1,27 +1,36 @@
-
 import React, { useEffect, useState } from 'react';
-import { aqiColor } from '../services/aqi';
+import { Link } from 'react-router-dom';
+import type { Facility, LocationAnalysisResult } from '../types';
 import { nearbyFacilities, NetworkError } from '../services/geoService';
-import { LocationAnalysisResult, Facility } from '../types';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts';
+import { WHO } from '../services/aqi';
+import { alertFor, formatDistance, formatHour, localiseTimes, useProfile } from '../services/profile';
+import { savePlace } from '../services/accounts';
+import { AlertBanner, Advice, AqiBadge, ErrorState, HourBars, Skeleton, Source, tint } from './ui';
+import { BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
+import { useToast } from './Toast';
 
-interface LocationReportProps {
+const GUIDE: Record<string, number> = { 'PM2.5': WHO.pm2_5.day, PM10: WHO.pm10.day, 'O₃': WHO.ozone.eightHour, 'NO₂': WHO.nitrogen_dioxide.day, 'SO₂': WHO.sulphur_dioxide.day };
+
+interface Props {
   result: LocationAnalysisResult;
   imageUrl: string | null;
   coords: { lat: number; lng: number };
   onFacilitiesFound: (facilities: Facility[]) => void;
+  titleId?: string;
 }
 
-export const LocationReport: React.FC<LocationReportProps> = ({ result, coords, onFacilitiesFound }) => {
+/** The report for one point: live AQI, what it means for you, the next 24 hours, pollutants, and nearby places. */
+export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFound, titleId }) => {
+  const profile = useProfile();
+  const toast = useToast();
   // Places load on their own, so a busy places server never holds up the air report.
   const [facilities, setFacilities] = useState(result.facilities);
   const [placesState, setPlacesState] = useState<'idle' | 'loading' | 'error'>(result.facilitiesPending ? 'loading' : 'idle');
   const [placesError, setPlacesError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    setFacilities(result.facilities);
-    setPlacesState(result.facilitiesPending ? 'loading' : 'idle');
-  }, [result]);
+  const [imgOk, setImgOk] = useState(true);
+
+  useEffect(() => { setFacilities(result.facilities); setPlacesState(result.facilitiesPending ? 'loading' : 'idle'); setImgOk(true); }, [result]);
   useEffect(() => {
     if (!result.facilitiesPending && attempt === 0) return;
     let live = true;
@@ -31,168 +40,90 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, coords, 
       .catch(e => { if (live) { setPlacesError(e instanceof NetworkError ? e.message : 'Nearby places could not be loaded.'); setPlacesState('error'); } });
     return () => { live = false; };
   }, [result, coords.lat, coords.lng, attempt]);
-  useEffect(() => {
-    onFacilitiesFound(facilities);
-  }, [facilities, onFacilitiesFound]);
+  useEffect(() => { onFacilitiesFound(facilities); }, [facilities, onFacilitiesFound]);
 
-  const getAqiColor = aqiColor;
+  const hours = result.hourly ?? [];
+  const alert = alertFor(result.aqi, hours, profile.alertAt);
+  const best = hours.reduce<{ time: string; aqi: number } | null>((b, h) => (!b || h.aqi < b.aqi ? h : b), null);
 
-  // Live forecast from the report (the old version made these numbers up from the current AQI).
-  const predictionData = result.forecast ?? [];
-  const fallbackImage = `${import.meta.env.BASE_URL}img/map.jpg`;
+  const save = async () => {
+    try { await savePlace({ name: result.locationName, lat: coords.lat, lng: coords.lng }); toast(`Saved ${result.locationName}.`); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not save this place.', 'error'); }
+  };
 
   return (
-    <div className="flex flex-col bg-white min-h-full animate-in fade-in duration-700 font-sans">
-      
-      {/* Top Hero Image - Satellite View */}
-      <div className="w-full aspect-video overflow-hidden border-b border-slate-100">
-        <img 
-          src={result.locationImageUrl || fallbackImage}
-          onError={e => { if (!e.currentTarget.src.endsWith(fallbackImage)) e.currentTarget.src = fallbackImage; }}
-          alt={`Satellite view of ${result.locationName}`}
-          className="w-full h-full object-cover"
-        />
-      </div>
-
-      <div className="p-6 space-y-8">
-        
-        {/* Title and Location Marker Style */}
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-             <div className="mt-1.5 p-1.5 bg-sky-50 rounded-full text-sky-500">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
-             </div>
-             <h3 className="text-2xl font-bold text-slate-900 leading-tight">{result.locationName}</h3>
+    <article className="flex flex-col">
+      <div className="px-5 pt-5 pb-6 space-y-4" style={{ background: tint(result.aqi) }}>
+        <h2 id={titleId} tabIndex={-1} className="font-display text-2xl font-semibold leading-tight pr-12 outline-none" style={{ textWrap: 'balance' }}>{result.locationName}</h2>
+        <div className="flex items-end gap-4">
+          <p className="font-display text-[4.5rem] leading-[0.85] font-semibold tabular" aria-label={`US AQI ${result.aqi}`}>{result.aqi}</p>
+          <div className="pb-1">
+            <p className="text-sm text-ink/75">US AQI now</p>
+            <AqiBadge aqi={result.aqi} className="font-semibold text-[17px]" />
           </div>
         </div>
-
-        {/* Overall Assessment Box - Light Blue Style */}
-        <div className="bg-sky-50/70 border border-sky-100 rounded-2xl p-6 relative">
-          <div className="flex items-center gap-3 mb-4">
-             <div className="p-2 bg-sky-100 rounded-lg text-sky-600">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h7"/></svg>
-             </div>
-             <h4 className="text-sm font-extrabold uppercase tracking-wider text-sky-900">Overall Assessment</h4>
-          </div>
-          <p className="text-sm text-sky-800 leading-relaxed font-medium">
-             {result.recommendation}
-          </p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={save} className="btn btn-secondary btn-sm"><BookmarkIcon className="w-4 h-4" />Save place</button>
+          <Link to={`/data?lat=${coords.lat.toFixed(4)}&lng=${coords.lng.toFixed(4)}&name=${encodeURIComponent(result.locationName)}`} className="btn btn-secondary btn-sm"><ChartIcon className="w-4 h-4" />30-day history</Link>
         </div>
-
-        {/* Charts & Graphs Section - Promoter Level Visualization */}
-        <div className="grid grid-cols-1 gap-6">
-           {/* Current AQI Gauge/Value */}
-           <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
-              <div className="flex justify-between items-end">
-                 <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Current US AQI</h4>
-                    <div className="text-5xl font-black tracking-tighter" style={{ color: getAqiColor(result.aqi) }}>{result.aqi}</div>
-                 </div>
-                 <div className="text-right">
-                    <div className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Category</div>
-                    <div className="text-lg font-bold uppercase tracking-tight" style={{ color: getAqiColor(result.aqi) }}>{result.status}</div>
-                 </div>
-              </div>
-              <div className="mt-6 h-2 w-full bg-slate-200 rounded-full overflow-hidden">
-                 <div 
-                   className="h-full transition-all duration-1000" 
-                   style={{ width: `${Math.min(100, (result.aqi / 300) * 100)}%`, backgroundColor: getAqiColor(result.aqi) }}
-                 ></div>
-              </div>
-           </div>
-
-           {/* Pollutant Bars */}
-           <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Pollutant Levels</h4>
-              <div className="h-40 w-full">
-                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={result.pollutants}>
-                       <XAxis dataKey="name" fontSize={10} axisLine={false} tickLine={false} />
-                       <Tooltip cursor={{ fill: 'transparent' }} formatter={(v: any) => [`${v} µg/m³`, 'Level']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                       <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                          {result.pollutants.map((entry, index) => (
-                             <Cell key={`cell-${index}`} fill={getAqiColor(result.aqi)} opacity={0.6 + (index * 0.1)} />
-                          ))}
-                       </Bar>
-                    </BarChart>
-                 </ResponsiveContainer>
-              </div>
-           </div>
-        </div>
-
-        {/* Future Prediction Chart */}
-        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
-           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Next 24 Hours (Forecast)</h4>
-           <div className="h-32 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                 <AreaChart data={predictionData}>
-                    <defs>
-                       <linearGradient id="predColor" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={getAqiColor(result.aqi)} stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor={getAqiColor(result.aqi)} stopOpacity={0}/>
-                       </linearGradient>
-                    </defs>
-                    <Tooltip formatter={(v: any) => [v, 'AQI']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                    <Area type="monotone" dataKey="val" stroke={getAqiColor(result.aqi)} strokeWidth={3} fill="url(#predColor)" />
-                    <XAxis dataKey="hour" hide />
-                    <YAxis hide />
-                 </AreaChart>
-              </ResponsiveContainer>
-           </div>
-        </div>
-
-        {/* Identified Hazards - Table Style from Screenshot */}
-        <div className="space-y-4">
-           <div className="flex items-center gap-3">
-              <div className="p-1.5 bg-rose-50 rounded-full text-rose-500">
-                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-              </div>
-              <h4 className="text-sm font-extrabold uppercase tracking-wider text-slate-900">Things To Watch</h4>
-           </div>
-
-           <div className="space-y-2 border-t border-slate-100 pt-2">
-              {result.hazards && result.hazards.map((hazard, i) => (
-                 <div key={i} className="grid grid-cols-12 gap-4 py-4 border-b border-slate-50 last:border-none group">
-                    <div className="col-span-4 text-[11px] font-black uppercase tracking-tight text-rose-700 leading-tight">
-                       {hazard.title}
-                    </div>
-                    <div className="col-span-8 text-[11px] text-slate-600 leading-relaxed font-medium">
-                       {hazard.description}
-                    </div>
-                 </div>
-              ))}
-              {(!result.hazards || result.hazards.length === 0) && (
-                <p className="text-xs text-slate-400 italic py-4 text-center">Nothing is above the WHO guideline levels right now.</p>
-              )}
-           </div>
-        </div>
-
-        {/* Nearby Facilities */}
-        <div className="space-y-4 pb-10">
-           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Nearby Hospitals, Clinics &amp; Parks</h4>
-           <div className="space-y-2">
-              {placesState === 'loading' && <p className="text-xs text-slate-500 py-4 text-center">Looking for nearby places. The free map servers can be slow.</p>}
-              {placesState === 'error' && (
-                <div className="text-xs text-slate-600 py-4 text-center space-y-2"><p>{placesError}</p><button onClick={() => setAttempt(a => a + 1)} className="underline font-bold">Try again</button></div>
-              )}
-              {placesState === 'idle' && facilities.length === 0 && (
-                <p className="text-xs text-slate-400 italic py-4 text-center">No named hospitals, clinics or parks found close by.</p>
-              )}
-              {placesState === 'idle' && facilities.map((f, i) => (
-                 <div key={i} className="flex items-center gap-4 p-4 rounded-xl border border-slate-100 bg-white hover:border-sky-100 hover:shadow-sm transition-all">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] ${f.type === 'Hospital' ? 'bg-rose-50 text-rose-500' : 'bg-emerald-50 text-emerald-500'}`}>
-                       {f.type[0]}
-                    </div>
-                    <div>
-                       <div className="text-xs font-bold text-slate-900 leading-tight">{f.name}</div>
-                       <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">{f.type}{f.distance ? ` · ${f.distance}` : ''}</div>
-                    </div>
-                 </div>
-              ))}
-           </div>
-        </div>
-
       </div>
-    </div>
+
+      <div className="p-5 space-y-7">
+        <AlertBanner alert={alert} profile={profile} />
+        <section aria-labelledby="r-you"><h3 id="r-you" className="h-section mb-2">For you</h3><Advice aqi={result.aqi} profile={profile} /></section>
+
+        <section aria-labelledby="r-hours">
+          <h3 id="r-hours" className="h-section mb-3">Next 24 hours</h3>
+          <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${result.locationName}`} />
+          {best && best.aqi < result.aqi && <p className="mt-3 text-[15px]">The cleanest air in the next 24 hours looks like around {formatHour(best.time, profile.clock)} (AQI {best.aqi}).</p>}
+        </section>
+
+        <section aria-labelledby="r-poll">
+          <h3 id="r-poll" className="h-section mb-1">Pollutants now</h3>
+          <table className="data-table w-full text-[15px] tabular">
+            <thead><tr><th>Pollutant</th><th>µg/m³</th><th>WHO guideline</th></tr></thead>
+            <tbody>{result.pollutants.map(p => {
+              const g = GUIDE[p.name], over = g != null && p.value > g;
+              return <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${(p.value / g).toFixed(1)}× ${g}` : `below ${g}`}</td></tr>;
+            })}</tbody>
+          </table>
+        </section>
+
+        <section aria-labelledby="r-watch">
+          <h3 id="r-watch" className="h-section mb-2">Things to watch</h3>
+          {result.hazards.length ? (
+            <ul className="space-y-3">{result.hazards.map(h => <li key={h.title}><p className="font-semibold">{h.title}</p><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
+          ) : <p className="text-muted">Nothing is above the WHO guideline levels right now.</p>}
+        </section>
+
+        <section aria-labelledby="r-near" aria-busy={placesState === 'loading'}>
+          <h3 id="r-near" className="h-section mb-2">Nearby hospitals, clinics and parks</h3>
+          {placesState === 'loading' && (
+            <div className="space-y-2" aria-label="Loading nearby places">
+              <p className="text-sm text-muted">Looking up OpenStreetMap. The free map servers can take a few seconds.</p>
+              {[0, 1, 2].map(i => <Skeleton key={i} className="h-12" />)}
+            </div>
+          )}
+          {placesState === 'error' && <ErrorState message={placesError} onRetry={() => setAttempt(a => a + 1)} />}
+          {placesState === 'idle' && facilities.length === 0 && <p className="text-muted">No named hospitals, clinics or parks were found within a few kilometres.</p>}
+          {placesState === 'idle' && facilities.length > 0 && (
+            <ul className="divide-y divide-line">{facilities.map(f => (
+              <li key={f.name + f.lat} className="flex items-center gap-3 py-2.5">
+                <span className={`w-8 h-8 rounded-lg grid place-items-center ${f.type === 'Park' ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>{f.type === 'Park' ? <LeafIcon className="w-4 h-4" /> : <CrossIcon className="w-4 h-4" />}</span>
+                <span className="flex-1 min-w-0"><span className="block truncate font-semibold">{f.name}</span><span className="text-sm text-muted">{f.type}{f.km != null ? `, ${formatDistance(f.km, profile.distance)} away` : f.distance ? `, ${f.distance} away` : ''}</span></span>
+              </li>
+            ))}</ul>
+          )}
+        </section>
+
+        {result.locationImageUrl && imgOk && (
+          <figure>
+            <img src={result.locationImageUrl} onError={() => setImgOk(false)} alt={`Satellite picture of the area around ${result.locationName}`} className="w-full aspect-video object-cover rounded-card border border-line" loading="lazy" />
+            <figcaption className="text-xs text-muted mt-1.5">About 3 km across. Imagery © Esri, Maxar, Earthstar Geographics.</figcaption>
+          </figure>
+        )}
+        <Source updated={result.updated} clock={profile.clock} gap={result.dataGap} />
+      </div>
+    </article>
   );
 };
