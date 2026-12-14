@@ -36,6 +36,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogin, onLogout }) => {
               <a 
                 key={link.name} 
                 href={link.path}
+                onClick={e => { e.preventDefault(); document.getElementById(link.path.slice(1))?.scrollIntoView({ behavior: 'smooth' }); }}
                 className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400 hover:text-slate-900 transition-all"
               >
                 {link.name}
@@ -61,7 +62,7 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogin, onLogout }) => {
                   onClick={() => navigate('/dashboard')}
                   className="text-[10px] font-black uppercase tracking-[0.4em] text-sky-500 hover:text-sky-600 transition-all hidden lg:block"
                >
-                  Console
+                  Dashboard
                </button>
                <button 
                   onClick={onLogout}
