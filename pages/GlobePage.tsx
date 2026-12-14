@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import { useSearchParams } from 'react-router-dom';
 import { analyzeLocationByCoordinates, getCityHealthSnapshot, NetworkError } from '../services/geoService';
-import { currentAqiMany } from '../services/airData';
+import { currentAqiManyWithTime } from '../services/airData';
+import { timeAgo } from '../services/http';
 import { aqiColor, category } from '../services/aqi';
 import { categoryCounts, filterWorld, worldRows, type WorldRow } from '../services/explore';
 import { addHistory } from '../services/accounts';
@@ -16,8 +17,6 @@ import { resolvedTheme } from '../components/AppShell';
 import { AqiBadge, AqiLegend, ErrorState, Skeleton } from '../components/ui';
 import { CloseIcon, GlobeIcon, LayersIcon, ListIcon, MinusIcon, PlusIcon, ResetIcon } from '../components/icons';
 
-const DOTS_KEY = 'geotrace_city_dots';
-const DOTS_TTL_MS = 60 * 60 * 1000;
 const friendly = (err: unknown, fallback: string) => (err instanceof NetworkError ? err.message : fallback);
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // tooltip HTML: names come from outside services
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,6 +39,7 @@ const GlobePage: React.FC = () => {
   const [view, setView] = useState<'globe' | 'list'>(() => (hasWebGL() ? 'globe' : 'list'));
   const [aqis, setAqis] = useState<(number | null)[] | null>(null);
   const [dotsError, setDotsError] = useState(false);
+  const [dotsOld, setDotsOld] = useState<number | null>(null); // when the city values are an old saved copy
   const [panel, setPanel] = useState<Panel | null>(null);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [layers, setLayers] = useState<Layers>({ dots: true, labels: true, places: true, tiles: true });
@@ -49,6 +49,12 @@ const GlobePage: React.FC = () => {
   const [hoverLabel, setHoverLabel] = useState<City | null>(null);
   const reqSeq = useRef(0);
   const titleId = 'report-title';
+
+  // With a report open, move the globe so the chosen place sits in the part of the screen the report leaves free:
+  // left of the side panel, or above the bottom sheet on phones (sheet: 78% of the height, above the 3.5rem tab bar).
+  const shift = !panel || view !== 'globe' || size.width === 0 ? { x: 0, y: 0 }
+    : size.width < 768 ? { x: 0, y: -Math.max(0, size.height / 2 - Math.max(0, size.height * 0.22 - 56) / 2) }
+    : { x: -(420 + 16) / 2, y: 0 };
 
   const night = profile.mapTheme === 'night' || (profile.mapTheme === 'auto' && resolvedTheme(profile.theme) === 'dark');
   const mobile = size.width > 0 && size.width < 768;
@@ -62,16 +68,9 @@ const GlobePage: React.FC = () => {
     return () => ro.disconnect();
   }, [view]);
 
-  // Live AQI for the 50 cities: one request, kept for an hour.
+  // Live AQI for the 50 cities: one request, shared with Search through the request cache.
   useEffect(() => {
-    try {
-      const hit = JSON.parse(localStorage.getItem(DOTS_KEY) || 'null');
-      if (hit && Date.now() - hit.at < DOTS_TTL_MS && hit.aqis?.length === dotCities.length) { setAqis(hit.aqis); return; }
-    } catch { /* ignore */ }
-    currentAqiMany(dotCities).then(v => {
-      setAqis(v);
-      try { localStorage.setItem(DOTS_KEY, JSON.stringify({ at: Date.now(), aqis: v })); } catch { /* ignore */ }
-    }).catch(() => setDotsError(true));
+    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setDotsOld(r.stale ? r.fetchedAt : null); }).catch(() => setDotsError(true));
   }, []);
 
   const rows = useMemo(() => (aqis ? worldRows(dotCities, aqis) : []), [aqis]);
@@ -168,7 +167,7 @@ const GlobePage: React.FC = () => {
         {panel.kind === 'location' && !panel.result && !panel.error && <ReportSkeleton title={panel.coords.name} />}
         {panel.kind === 'city' && !panel.snapshot && !panel.error && <ReportSkeleton title={panel.city.name} />}
         {panel.error && <div className="p-5 pt-14 space-y-3"><h2 id={titleId} tabIndex={-1} className="h-section outline-none">{panel.kind === 'city' ? panel.city.name : panel.coords.name || 'This spot'}</h2><ErrorState message={panel.error} onRetry={() => (panel.kind === 'city' ? openCity(panel.city) : openLocation(panel.coords, !!panel.coords.name))} /></div>}
-        {panel.kind === 'location' && panel.result && <LocationReport result={panel.result.result} imageUrl={panel.result.imageUrl} coords={panel.coords} onFacilitiesFound={onFacilities} titleId={titleId} />}
+        {panel.kind === 'location' && panel.result && <LocationReport result={panel.result.result} imageUrl={panel.result.imageUrl} coords={panel.coords} onFacilitiesFound={onFacilities} titleId={titleId} onRetry={() => openLocation(panel.coords, !!panel.coords.name)} />}
         {panel.kind === 'city' && panel.snapshot && <CityHealthReport snapshot={panel.snapshot} titleId={titleId} />}
       </div>
     </aside>
@@ -177,7 +176,7 @@ const GlobePage: React.FC = () => {
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: night ? '#05080a' : '#dfe8e5' }}>
       {view === 'globe' && (
-        <div ref={wrap} className="absolute inset-0" role="img" aria-label="Interactive 3D globe. Drag to turn it, scroll or pinch to zoom, tap a place for its air. For keyboard and screen readers, use the search or the list view.">
+        <div ref={wrap} className="absolute inset-0" style={{ transform: `translate(${shift.x}px, ${shift.y}px)`, transition: reduceMotion() ? undefined : 'transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1)' }} role="img" aria-label="Interactive 3D globe. Drag to turn it, scroll or pinch to zoom, tap a place for its air. For keyboard and screen readers, use the search or the list view.">
           {size.width > 0 && (
             <Globe
               ref={globeEl}
@@ -282,7 +281,7 @@ const GlobePage: React.FC = () => {
       <div className={`absolute z-10 left-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-3 max-w-[calc(100%-5rem)] space-y-1.5 ${panel ? (mobile ? 'hidden' : 'md:max-w-[calc(100%-520px)]') : ''}`}>
         {layers.dots && (
           <div className="panel shadow-lift p-2.5 space-y-1.5">
-            <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `Live US AQI, ${shownRows.length} of ${rows.length} cities shown. Tap a category to hide it.` : 'Loading live city values...'}</p>
+            <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `${dotsOld ? `Saved US AQI from ${timeAgo(dotsOld)} (offline)` : 'Live US AQI'}, ${shownRows.length} of ${rows.length} cities shown. Tap a category to hide it.` : 'Loading live city values...'}</p>
             <AqiLegend hidden={hidden} onToggle={l => setHidden(h => (h.includes(l) ? h.filter(x => x !== l) : [...h, l]))} counts={aqis ? categoryCounts(filterWorld(rows, region, []).map(r => r.aqi)) : undefined} />
           </div>
         )}
