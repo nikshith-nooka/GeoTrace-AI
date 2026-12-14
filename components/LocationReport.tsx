@@ -24,13 +24,9 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
     return '#ef4444';
   };
 
-  const predictionData = [
-    { hour: 'Now', val: result.aqi },
-    { hour: '+6h', val: result.aqi * 1.05 },
-    { hour: '+12h', val: result.aqi * 0.95 },
-    { hour: '+18h', val: result.aqi * 1.15 },
-    { hour: '+24h', val: result.aqi * 0.85 },
-  ];
+  // Live forecast from the report (the old version made these numbers up from the current AQI).
+  const predictionData = result.forecast ?? [];
+  const fallbackImage = `${import.meta.env.BASE_URL}img/map.jpg`;
 
   return (
     <div className="flex flex-col bg-white min-h-full animate-in fade-in duration-700 font-sans">
@@ -38,8 +34,9 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
       {/* Top Hero Image - Satellite View */}
       <div className="w-full aspect-video overflow-hidden border-b border-slate-100">
         <img 
-          src={result.locationImageUrl || "https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=800&auto=format&fit=crop"} 
-          alt={result.locationName}
+          src={result.locationImageUrl || fallbackImage}
+          onError={e => { if (!e.currentTarget.src.endsWith(fallbackImage)) e.currentTarget.src = fallbackImage; }}
+          alt={`Satellite view of ${result.locationName}`}
           className="w-full h-full object-cover"
         />
       </div>
@@ -75,7 +72,7 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
               <div className="flex justify-between items-end">
                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Live AQI Score</h4>
+                    <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Current US AQI</h4>
                     <div className="text-5xl font-black tracking-tighter" style={{ color: getAqiColor(result.aqi) }}>{result.aqi}</div>
                  </div>
                  <div className="text-right">
@@ -93,12 +90,12 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
 
            {/* Pollutant Bars */}
            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Pollutant Spectrum</h4>
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Pollutant Levels</h4>
               <div className="h-40 w-full">
                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={result.pollutants}>
                        <XAxis dataKey="name" fontSize={10} axisLine={false} tickLine={false} />
-                       <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                       <Tooltip cursor={{ fill: 'transparent' }} formatter={(v: any) => [`${v} µg/m³`, 'Level']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
                        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                           {result.pollutants.map((entry, index) => (
                              <Cell key={`cell-${index}`} fill={getAqiColor(result.aqi)} opacity={0.6 + (index * 0.1)} />
@@ -112,7 +109,7 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
 
         {/* Future Prediction Chart */}
         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6">
-           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">24h Prediction Trend</h4>
+           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6">Next 24 Hours (Forecast)</h4>
            <div className="h-32 w-full">
               <ResponsiveContainer width="100%" height="100%">
                  <AreaChart data={predictionData}>
@@ -122,6 +119,7 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
                           <stop offset="95%" stopColor={getAqiColor(result.aqi)} stopOpacity={0}/>
                        </linearGradient>
                     </defs>
+                    <Tooltip formatter={(v: any) => [v, 'AQI']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
                     <Area type="monotone" dataKey="val" stroke={getAqiColor(result.aqi)} strokeWidth={3} fill="url(#predColor)" />
                     <XAxis dataKey="hour" hide />
                     <YAxis hide />
@@ -136,7 +134,7 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
               <div className="p-1.5 bg-rose-50 rounded-full text-rose-500">
                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
               </div>
-              <h4 className="text-sm font-extrabold uppercase tracking-wider text-slate-900">Identified Hazards</h4>
+              <h4 className="text-sm font-extrabold uppercase tracking-wider text-slate-900">Things To Watch</h4>
            </div>
 
            <div className="space-y-2 border-t border-slate-100 pt-2">
@@ -150,16 +148,19 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
                     </div>
                  </div>
               ))}
-              {!result.hazards && (
-                <p className="text-xs text-slate-400 italic py-4 text-center">No immediate hazards detected by primary sensors.</p>
+              {(!result.hazards || result.hazards.length === 0) && (
+                <p className="text-xs text-slate-400 italic py-4 text-center">Nothing is above the WHO guideline levels right now.</p>
               )}
            </div>
         </div>
 
         {/* Nearby Facilities */}
         <div className="space-y-4 pb-10">
-           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Health Infrastructure</h4>
+           <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Nearby Hospitals, Clinics &amp; Parks</h4>
            <div className="space-y-2">
+              {result.facilities.length === 0 && (
+                <p className="text-xs text-slate-400 italic py-4 text-center">{result.facilitiesUnavailable ? 'The free map service for nearby places is busy right now. Please try again in a minute.' : 'No named hospitals, clinics or parks found close by.'}</p>
+              )}
               {result.facilities.map((f, i) => (
                  <div key={i} className="flex items-center gap-4 p-4 rounded-xl border border-slate-100 bg-white hover:border-sky-100 hover:shadow-sm transition-all">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] ${f.type === 'Hospital' ? 'bg-rose-50 text-rose-500' : 'bg-emerald-50 text-emerald-500'}`}>
@@ -167,7 +168,7 @@ export const LocationReport: React.FC<LocationReportProps> = ({ result, onFacili
                     </div>
                     <div>
                        <div className="text-xs font-bold text-slate-900 leading-tight">{f.name}</div>
-                       <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">{f.type}</div>
+                       <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">{f.type}{f.distance ? ` · ${f.distance}` : ''}</div>
                     </div>
                  </div>
               ))}
