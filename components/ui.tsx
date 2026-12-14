@@ -1,6 +1,8 @@
 import React from 'react';
 import { aqiColor, category, level, shortName } from '../services/aqi';
 import { formatHour, HEALTH_NOTE, personalAdvice, type Profile } from '../services/profile';
+import { timeAgo } from '../services/http';
+import { isOffline } from '../services/airData';
 import { AlertIcon, RefreshIcon } from './icons';
 
 // Shared pieces of the design system. Colours come from the tokens in index.css; AQI colours are the EPA ones.
@@ -148,3 +150,15 @@ export const Source: React.FC<{ updated?: string; clock?: Profile['clock']; gap?
   </p>
   </>
 );
+
+/** Shown when the numbers are an older saved copy because the live service could not be reached. */
+export const StaleNote: React.FC<{ at?: number; stale?: boolean; onRetry?: () => void; className?: string }> = ({ at, stale, onRetry, className = '' }) => {
+  if (!stale || !at) return null;
+  return (
+    <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-sunken px-4 py-3 text-[15px] ${className}`}>
+      <AlertIcon className="w-5 h-5 shrink-0 text-muted" />
+      <p className="flex-1 min-w-[12rem]"><strong className="font-semibold">Updated {timeAgo(at)}.</strong> {isOffline() ? 'You seem to be offline, so' : 'The live service is not answering, so'} these are the last saved numbers.</p>
+      {onRetry && <button onClick={onRetry} className="btn btn-secondary btn-sm"><RefreshIcon className="w-4 h-4" />Try again</button>}
+    </div>
+  );
+};
