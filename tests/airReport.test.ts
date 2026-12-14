@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import delhi from './fixtures/air-new-delhi.json';
 import sydney from './fixtures/air-sydney.json';
 import type { AirData } from '../services/airData';
-import { buildCitySnapshot, buildLocationAnalysis, cleanAirScore, dailyAqi, forecastSeries, hazardsFor, next24, nowIndex, pickFacilities } from '../services/airReport';
+import { buildCitySnapshot, buildLocationAnalysis, cleanAirScore, dailyAqi, forecastSeries, hazardsFor, modelGap, next24, nowIndex, pickFacilities } from '../services/airReport';
 import { category } from '../services/aqi';
 
 // Real Open-Meteo responses saved on 2026-12-14 (Copernicus CAMS data, CC BY 4.0).
@@ -11,11 +11,16 @@ const D = delhi as unknown as AirData, S = sydney as unknown as AirData;
 describe('location report', () => {
   const r = buildLocationAnalysis({ name: 'New Delhi, India', air: D, places: [], lat: 28.61, lng: 77.21, imageUrl: 'img' });
   it('has the same fields the report screen reads', () => {
-    expect(Object.keys(r).sort()).toEqual(['aqi', 'facilities', 'forecast', 'hazards', 'locationImageUrl', 'locationName', 'pollutants', 'recommendation', 'status']);
+    expect(Object.keys(r).sort()).toEqual(['aqi', 'dataGap', 'facilities', 'forecast', 'hazards', 'hourly', 'locationImageUrl', 'locationName', 'pollutants', 'recommendation', 'status', 'updated']);
     expect(r.aqi).toBe(Math.round(D.current.us_aqi!));
     expect(r.status).toBe(category(r.aqi));
     expect(r.pollutants.map(p => p.name)).toEqual(['PM2.5', 'PM10', 'O₃', 'NO₂', 'SO₂']);
     expect(r.pollutants[0].value).toBeCloseTo(D.current.pm2_5!, 1);
+  });
+  it('has every forecast hour for the next day, starting now', () => {
+    expect(r.hourly!.length).toBeGreaterThanOrEqual(20);
+    expect(r.hourly![0].time).toBe(D.current.time.slice(11, 13) + ':00'); // the hour slot that holds the reading (India is UTC+5:30)
+    expect(r.updated).toBe(D.current.time);
   });
   it('uses the real forecast, not a made-up curve', () => {
     expect(r.forecast!.map(f => f.hour)).toEqual(['Now', '+6h', '+12h', '+18h', '+24h']);
@@ -30,6 +35,16 @@ describe('location report', () => {
     Object.assign(clean.current, { us_aqi: 20, pm2_5: 3, pm10: 8, ozone: 40, nitrogen_dioxide: 5, sulphur_dioxide: 1, carbon_monoxide: 100 });
     clean.hourly.us_aqi = clean.hourly.us_aqi.map(() => 20);
     expect(hazardsFor(clean)).toEqual([]);
+  });
+});
+
+describe('missing model data', () => {
+  it('flags a reading where every main pollutant is exactly 0, and not a real one', () => {
+    expect(modelGap(D.current)).toBe(false);
+    const empty = structuredClone(D);
+    Object.assign(empty.current, { pm2_5: 0, pm10: 0, nitrogen_dioxide: 0, ozone: 0 });
+    expect(modelGap(empty.current)).toBe(true);
+    expect(buildLocationAnalysis({ name: 'x', air: empty, places: [], lat: 0, lng: 0, imageUrl: '' }).dataGap).toBe(true);
   });
 });
 
