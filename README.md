@@ -13,15 +13,15 @@ There is no API key, no paid service and no app server. The app is a static site
 | **Welcome** | The original intro animation and home page (kept exactly as they were) | Bundled video and text |
 | **Sign in / create account** | Local account, or continue as a guest | Stored in this browser (IndexedDB), password hashed with PBKDF2-SHA256 |
 | **Setup** (optional, 4 steps) | Home place, who needs extra care (asthma or lung condition, heart condition, children, older adults, pregnancy, outdoor work or exercise), units (km or miles, 24 or 12-hour clock), alert level | Saved per account; used by the dashboard, every report, the map and the data page |
-| **Dashboard** | Your home place now: AQI, advice for your groups, an alert banner when the air reaches your level, the next 24 hours with the cleanest and worst hour, pollutants against WHO guidelines, your saved places with live AQI | Open-Meteo Air Quality (Copernicus CAMS), EPA AQI tables, WHO 2021 guidelines |
+| **Dashboard** | Your home place now: AQI, advice for your groups, an alert banner when the air reaches your level, the next 24 hours with the cleanest and worst hour, pollutants against WHO guidelines. **Your briefing**: for home and each saved place, today's cleanest and worst hours and, if you pick an activity (run, cycle, walk or play with children, walk or cycle to work), the best window for it; alerts for any place at or forecast to reach its own level | Open-Meteo Air Quality (Copernicus CAMS), EPA AQI tables, WHO 2021 guidelines |
 | **Map** | Full-screen globe: live AQI of 50 cities, filter by category or region, layer switches, city labels, zoom and reset, day or night-lights imagery; tap or search to open a report in a side panel (bottom sheet on phones). A list view gives the same data without the 3D globe | Open-Meteo, Esri World Imagery, NASA Blue Marble and Black Marble textures, OpenStreetMap |
 | **Report** | AQI, advice, alert, 24 hours, pollutants, things to watch, nearby hospitals, clinics and parks with distances, a satellite picture | Open-Meteo, OpenStreetMap (Overpass, with Nominatim as the fallback), Esri |
-| **Search** | Suggestions while you type (saved, recent, built-in cities, then Open-Meteo), "use my location" (asked only when pressed), and the world right now: a chart and a table of 50 cities, worst first | Open-Meteo Geocoding and Air Quality |
-| **Saved** | Saved places with live AQI; open on the map, see history, set as home, remove; recently viewed places | This browser, plus Open-Meteo |
+| **Search** | Suggestions while you type (saved, recent, built-in cities, then Open-Meteo), "use my location" (asked only when pressed), recent searches (remove one or clear all), and the world right now: a chart and a table of 50 cities, worst first | Open-Meteo Geocoding and Air Quality |
+| **Saved** | Saved places with live AQI; your own name, a note and an alert level for each, move up or down, open on the map, see history, set as home, remove; compare all of them now and over 30 days (table and chart); recently viewed places, remove one or clear all | This browser, plus Open-Meteo |
 | **Data** | The last 30 days for any place: summary, daily AQI trend with an optional second place, days in each category, the usual day (PM2.5 by hour), 30-day levels against WHO guidelines. Every chart has a table for screen readers | Open-Meteo 30-day hourly history |
 | **Photo check** | A haze score from a sky photo, always labelled an estimate, with a link to the live AQI | On-device DINOv2-small and a small trained head |
 | **Ask** | Plain answers about clean air and live answers for a place | On-device MiniLM over 40 written notes, live data from Open-Meteo, written safety rules |
-| **Profile and settings** | Account, home place, groups, theme (system, light, dark), globe imagery, units, alert level, download my data, delete my account, clear cached reports | This browser |
+| **Profile and settings** | Account, home place, groups, usual outdoor activity, theme (system, light, dark), globe imagery, units, alert level, browser notifications, **Your data** (everything kept, download it, delete it), clear saved air answers | This browser |
 
 Light and dark themes follow the system unless you pick one. The layout works from 390 px phones (bottom tab bar, bottom sheet on the map) through tablets to wide screens (side rail).
 
@@ -32,14 +32,16 @@ Light and dark themes follow the system unless you pick one. The layout works fr
 - AQI categories, colours and health messages follow the US EPA AQI tables (EPA-454/B-24-002). With a sensitive group selected, the advice is one step more careful from Moderate up, as the EPA advises.
 - "Things to watch" and the pollutant tables compare against the WHO 2021 guidelines.
 - The photo haze score is always shown as an estimate from the photo only.
-- When a service is busy or you are offline, the screen says so and offers a retry. Nothing is filled in.
+- When a service is busy or you are offline, the screen says so and offers a retry. Nothing is filled in. If an earlier answer is saved, it is shown with its age ("Updated 2 h ago") and a Try again button.
+- The briefing skips any place whose readings look missing instead of picking "best hours" from zeros.
+- **Browser notifications only work while GeoTrace is open in a tab.** There is no server, so nothing can reach you when it is closed. The app says this next to the switch.
 
 ## Accounts, privacy and storage
 
 - Accounts are local to this browser (server accounts are planned). Passwords are hashed with PBKDF2-SHA256 (210,000 iterations, random salt) and compared in constant time; signing in with an unknown email takes the same work as a wrong password.
 - Saved places, recent places and settings belong to the signed-in account (or the guest) and are never shown to another account in the same browser.
 - Your location is requested only when you press "use my location".
-- Profile has **Download my data** (JSON, without the password hash) and **Delete my account**.
+- Profile has **Your data**: a list of everything kept (account, places with names, notes and alert levels, recent places, searches, photo feedback, saved answers), **Download my data** (JSON, without the password hash) and **Delete my account**, which also clears the scans, the saved air answers and the last place on this device.
 - Live requests send only the coordinates or the name of the place you look at.
 
 ## The intro animation
@@ -61,13 +63,26 @@ The intro splash and the welcome page are kept exactly as they were. These files
 |---|---|
 | Reports, the dashboard, the map's live dots, search suggestions, the data page, live chat answers, satellite tiles | Photo check, chat notes and safety replies, the globe texture, every screen, your account, saved places and settings |
 
-Reports opened in the last hour and nearby places from the last week are cached in the browser, so repeat visits are fast and the free services are asked less often.
+Every outside request goes through one shared cache (`services/http.ts`) that keeps answers in the browser:
+
+| Source | Fresh for | Then refreshed in the background for | Shown when offline for up to |
+|---|---|---|---|
+| Air now and next 24 h | 15 min | 45 min | 1 day |
+| 30-day history | 1 h | 5 h | 7 days |
+| Place names, search | 30 days | | 90 days |
+| Nearby places | 7 days | | 30 days |
+
+The same request made twice at once is sent once. Nominatim gets at most one request a second. Open-Meteo calls send no referrer; OpenStreetMap calls send only this site's origin, never the page you are on.
+
+In a fixed 11-step session (`scripts/measure_cache.ts`, [before](docs/reports/cache-before.json), [after](docs/reports/cache-after.json)) the app made 19 requests instead of 24 (air quality 6 instead of 11), and the repeat steps went from 5 requests (about 1 s) to none.
 
 Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems` and `server.arcgisonline.com`.
 
-**Nearby places** try the cache, then the three Overpass servers in turn, a short pause, a second round, then a bounded Nominatim search. Nominatim calls are queued at most one per second and cached, as its usage policy asks.
+**Nearby places** try the cache, then the three Overpass servers in turn, a short pause, a second round, then a bounded Nominatim search that keeps whatever it found even if a later query times out. Over 20 cities (`scripts/places_check.ts`, [report](docs/reports/places.json)) places loaded for 17 (85%), all from the Nominatim fallback: every Overpass server was down or answering with error pages. Median 10.3 s.
 
 ## Architecture
+
+![GeoTrace AI architecture](docs/architecture.svg)
 
 | Path | Contents |
 |---|---|
@@ -77,15 +92,17 @@ Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.co
 | `components/PlaceSearch.tsx` | Search box with suggestions (keyboard and screen-reader friendly) |
 | `components/charts.tsx` | Recharts charts that read the theme colours, each with a hidden data table |
 | `pages/` | Screens |
-| `services/geoService.ts` | Report, city snapshot, search and caches |
+| `services/http.ts` | Shared cache: time limits per source, one request at a time per key, stale answers when offline, request spacing |
+| `services/geoService.ts` | Report, city snapshot, search |
 | `services/airData.ts` | Open-Meteo, Nominatim and Overpass calls, retries and fallbacks |
+| `services/briefing.ts`, `services/notify.ts`, `components/Briefing.tsx`, `components/AlertWatcher.tsx` | Daily briefing, best windows per activity, per-place alerts, notifications while open |
 | `services/airReport.ts`, `services/aqi.ts`, `services/explore.ts` | Report builders, EPA bands, WHO levels, chart data |
 | `services/accounts.ts`, `services/profile.ts`, `services/db.ts` | Local accounts, saved and recent places, the profile and its guidance, IndexedDB tables |
 | `services/haze.ts`, `services/chat.ts`, `data/notes.ts` | Photo check and chat |
 | `public/models/` | DINOv2-small and MiniLM (int8 ONNX), `haze-head.json` |
 | `ml/`, `scripts/` | Offline training pipeline |
 
-Main bundle: 464 kB (150 kB gzip). The globe (1,845 kB), charts (433 kB) and the on-device models load only on the screens that use them.
+Main bundle: 458 kB (149 kB gzip), down from 464 kB. The globe (1,845 kB), charts (433 kB) and the on-device models load only on the screens that use them. Setup, Saved, Profile, Settings, About and More load on first visit, and the saved-place comparison only when asked for. While the intro plays the app already fetches the dashboard's air data, or the map's code and city values. Measured ([perf.json](docs/reports/perf.json)): the dashboard's AQI is on screen 4.6 s after opening instead of 4.7 to 5.2 s (4,500 ms of that is the intro); the map was unchanged within noise (about 5.1 s at full CPU speed).
 
 ## Run it
 
@@ -122,9 +139,22 @@ On SAPID it calls 41% of Good-air photos, 67% of Moderate and 100% of Unhealthy 
 | TF-IDF, threshold 0.525 (kept as fallback) | val | 46.7% | 90.0% | 7/8 |
 | MiniLM embeddings, threshold 0.30 | **test, once** | **90.0% (27/30)** | **93.3%** | **6/7** |
 
-Routing (safety, live questions, place names, forecasts): 20/20 written cases. A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
+Routing (safety, live questions, place names, forecasts): 20/20 written cases.
 
-**Checks:** 85 Vitest tests in 11 files pass, `tsc --noEmit` is clean, `npm run build` succeeds, `npm audit --omit=dev` finds 0 vulnerabilities.
+A second set of 60 everyday questions labelled with the expected note or route (`scripts/eval_chat_realistic.ts`, [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json)), half used to tune the wording rules and half kept aside:
+
+| Split | Right note first | In top 3 | Right answer overall |
+|---|---|---|---|
+| tuning half, before | 84% | 92% | 64% |
+| tuning half, after | 96% | 100% | 96% |
+| kept-aside half, before | 96.2% | 96.2% | 80.8% |
+| kept-aside half, after | 100% | 100% | 96.2% |
+
+"Is it ok to go for a jog in Delhi today" still gets a general note instead of the live answer. A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
+
+Photo haze numbers above are from the existing report; the labelled photos are not in the repository (1.3 GB, downloaded by `ml/`), so they were not re-run.
+
+**Checks:** 105 Vitest tests in 14 files pass, `tsc --noEmit` is clean, `npm run build` succeeds, `npm audit --omit=dev` finds 0 vulnerabilities.
 
 **In the browser** (production and development builds, Chrome, at 1440, 768 and 390 px, light and dark): every screen was walked with a real account, setup, saved places, a two-place comparison, a photo check and a chat question. The only console errors were 502 responses from the public Overpass servers, which were down during testing; reports then listed places from the Nominatim fallback.
 
@@ -148,7 +178,7 @@ Routing (safety, live questions, place names, forecasts): 20/20 written cases. A
 ## Limitations
 
 - **Model data, not a sensor next to you.** A busy road, a fire or a valley can be worse than shown.
-- **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
+- **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 and 15 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
 - **Accounts are local.** Clearing the browser removes them; there is no sync between devices yet.
 - **The photo check is an estimate** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)); fog, cloud and sunsets can look like haze.
 - **The chat** knows 40 notes and live data for one place per message ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)).
