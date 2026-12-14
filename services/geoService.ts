@@ -50,45 +50,20 @@ export async function geocodeLocation(query: string): Promise<{ lat: number; lng
   return hit;
 }
 
-// Reports opened in the last hour are kept on the device (live air data changes, so they expire).
-const REPORTS_KEY = 'geotrace_reports_v3';
-export const REPORT_TTL_MS = 60 * 60 * 1000;
-function reportGet<T>(key: string): T | null {
-  try {
-    const hit = JSON.parse(localStorage.getItem(REPORTS_KEY) || '{}')[key];
-    return hit && Date.now() - hit.at < REPORT_TTL_MS ? hit.value as T : null;
-  } catch { return null; }
-}
-function reportSet(key: string, value: unknown) {
-  try {
-    const all = JSON.parse(localStorage.getItem(REPORTS_KEY) || '{}');
-    for (const k of Object.keys(all)) if (!all[k] || Date.now() - all[k].at >= REPORT_TTL_MS) delete all[k];
-    all[key] = { at: Date.now(), value };
-    localStorage.setItem(REPORTS_KEY, JSON.stringify(all));
-  } catch { /* storage full: skip caching */ }
-}
-
 /**
  * The air report for a point. Nearby places are not waited for: they come from the places cache when there is
  * one, otherwise `facilitiesPending` is set and the screen asks nearbyFacilities() on its own, so a busy places
  * server never delays (or gets cached into) the air report.
  */
 export async function analyzeLocationByCoordinates(lat: number, lng: number, _language: string, locationName?: string): Promise<{ analysis: LocationAnalysisResult; imageUrl: string | null }> {
-  const key = `loc_${lat.toFixed(2)}_${lng.toFixed(2)}`;
-  const hit = reportGet<LocationAnalysisResult>(key);
-  let analysis: LocationAnalysisResult;
-  if (hit) {
-    analysis = hit;
-  } else {
-    const [air, name] = await Promise.all([
-      fetchAir(lat, lng),
-      locationName ? Promise.resolve(locationName) : placeName(lat, lng),
-    ]);
-    analysis = buildLocationAnalysis({ name, air, places: [], lat, lng, imageUrl: satelliteImageUrl(lat, lng) });
-    reportSet(key, analysis);
-  }
+  // Live air answers are cached by the request layer (http.ts), so a repeat visit asks no server.
+  const [air, name] = await Promise.all([
+    fetchAir(lat, lng),
+    locationName ? Promise.resolve(locationName) : placeName(lat, lng),
+  ]);
+  const built = { ...buildLocationAnalysis({ name, air, places: [], lat, lng, imageUrl: satelliteImageUrl(lat, lng) }), fetchedAt: air.fetchedAt, stale: air.stale };
   const places = cachedPlaces(lat, lng);
-  analysis = { ...analysis, facilities: places ? pickFacilities(places, lat, lng) : [], facilitiesPending: places === null };
+  const analysis: LocationAnalysisResult = { ...built, facilities: places ? pickFacilities(places, lat, lng) : [], facilitiesPending: places === null };
   rememberPlace({ name: analysis.locationName, lat, lng });
   return { analysis, imageUrl: analysis.locationImageUrl ?? null };
 }
@@ -103,10 +78,5 @@ export async function getCityHealthSnapshot(cityName: string, _country: string, 
   const city = majorCities.find(c => c.name === cityName);
   const where = city ?? (await geocodeLocation(cityName));
   rememberPlace({ name: cityName, lat: where.lat, lng: where.lng });
-  const key = `city_${cityName}`;
-  const hit = reportGet<CityHealthSnapshot>(key);
-  if (hit) return hit;
-  const snapshot = buildCitySnapshot(cityName, await fetchAir(where.lat, where.lng, 30));
-  reportSet(key, snapshot);
-  return snapshot;
+  return buildCitySnapshot(cityName, await fetchAir(where.lat, where.lng, 30));
 }
