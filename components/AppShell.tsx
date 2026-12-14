@@ -1,0 +1,88 @@
+import React from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useSession } from '../services/accounts';
+import { saveProfile, useProfile } from '../services/profile';
+import { BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, GaugeIcon, GlobeIcon, InfoIcon, MenuIcon, MoonIcon, SearchListIcon, SettingsIcon, SunIcon, UserIcon } from './icons';
+
+export const NAV = [
+  { to: '/dashboard', label: 'Dashboard', icon: GaugeIcon },
+  { to: '/map', label: 'Map', icon: GlobeIcon },
+  { to: '/search', label: 'Search', icon: SearchListIcon },
+  { to: '/saved', label: 'Saved', icon: BookmarkIcon },
+  { to: '/data', label: 'Data', icon: ChartIcon },
+  { to: '/photo', label: 'Photo check', icon: CameraIcon },
+  { to: '/ask', label: 'Ask', icon: ChatIcon },
+];
+const MOBILE_TABS = ['/dashboard', '/map', '/search', '/saved'];
+
+export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`inline-flex items-center gap-2.5 ${className}`}>
+    <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+      <rect width="32" height="32" rx="8" className="fill-brand" />
+      <circle cx="16" cy="16" r="9" fill="none" className="stroke-on-brand" strokeWidth="2.2" />
+      <path d="M7 16h18M16 7c3 3 3 15 0 18M16 7c-3 3-3 15 0 18" fill="none" className="stroke-on-brand" strokeWidth="1.6" />
+    </svg>
+    <span className="font-display text-[1.35rem] font-semibold tracking-[-0.02em]">GeoTrace</span>
+  </span>
+);
+
+/** The theme in use: the saved choice, or the system setting. */
+export const resolvedTheme = (t: 'system' | 'light' | 'dark') =>
+  t === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+
+export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const { theme } = useProfile();
+  const dark = resolvedTheme(theme) === 'dark';
+  return (
+    <button onClick={() => saveProfile({ theme: dark ? 'light' : 'dark' })} className={`btn btn-ghost btn-icon ${className}`}
+      aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'} title={theme === 'system' ? 'Following your system theme' : undefined}>
+      {dark ? <SunIcon /> : <MoonIcon />}
+    </button>
+  );
+};
+
+const item = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-3 h-10 px-3 rounded-lg text-[15px] font-semibold transition-colors ${isActive ? 'bg-brand/10 text-brand' : 'text-muted hover:text-ink hover:bg-sunken'}`;
+
+/** Sidebar on wide screens, a bottom tab bar on phones. `bleed` gives the page the whole area (the map). */
+export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> = ({ children, bleed }) => {
+  const session = useSession();
+  const { pathname } = useLocation();
+  return (
+    <div className="min-h-[100dvh] bg-canvas text-ink">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-[300] focus:top-3 focus:left-3 btn btn-primary">Skip to content</a>
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-line bg-surface px-3 py-5 z-40">
+        <Link to="/dashboard" className="px-2 mb-7" aria-label="GeoTrace dashboard"><Wordmark /></Link>
+        <nav aria-label="Main" className="flex flex-col gap-0.5">
+          {NAV.map(n => <NavLink key={n.to} to={n.to} className={item}><n.icon />{n.label}</NavLink>)}
+        </nav>
+        <div className="mt-auto flex flex-col gap-0.5 pt-4 border-t border-line">
+          <NavLink to={session ? '/profile' : '/signin'} className={item}><UserIcon />{session ? (session.kind === 'account' ? session.name : 'Guest') : 'Sign in'}</NavLink>
+          <NavLink to="/settings" className={item}><SettingsIcon />Settings</NavLink>
+          <NavLink to="/about" className={item}><InfoIcon />About and sources</NavLink>
+          <ThemeToggle className="mt-2 self-start" />
+        </div>
+      </aside>
+
+      {!bleed && (
+        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-canvas/90 backdrop-blur border-b border-line">
+          <Link to="/dashboard" aria-label="GeoTrace dashboard"><Wordmark /></Link>
+          <ThemeToggle />
+        </header>
+      )}
+
+      <main id="main" className={bleed ? 'lg:pl-60 h-[100dvh]' : 'lg:pl-60 pb-28 lg:pb-12'}>
+        {bleed ? <div className="relative h-full">{children}</div> : <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-6 lg:pt-10">{children}</div>}
+      </main>
+
+      <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]">
+        <ul className="grid grid-cols-5">
+          {NAV.filter(n => MOBILE_TABS.includes(n.to)).map(n => (
+            <li key={n.to}><NavLink to={n.to} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon />{n.label}</NavLink></li>
+          ))}
+          <li><NavLink to="/more" className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive || ['/data', '/photo', '/ask', '/profile', '/settings', '/about'].includes(pathname) ? 'text-brand' : 'text-muted'}`}><MenuIcon />More</NavLink></li>
+        </ul>
+      </nav>
+    </div>
+  );
+};
