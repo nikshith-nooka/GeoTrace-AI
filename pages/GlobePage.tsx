@@ -34,6 +34,7 @@ const GlobePage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const globeEl = useRef<GlobeMethods | undefined>(undefined);
   const wrap = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [webgl] = useState(hasWebGL);
   const [view, setView] = useState<'globe' | 'list'>(() => (hasWebGL() ? 'globe' : 'list'));
@@ -52,6 +53,7 @@ const GlobePage: React.FC = () => {
 
   // With a report open, move the globe so the chosen place sits in the part of the screen the report leaves free:
   // left of the side panel, or above the bottom sheet on phones (sheet: 78% of the height, above the 3.5rem tab bar).
+  // The globe's box grows past the opposite edge by twice the shift, so its centre moves and no gap opens.
   const shift = !panel || view !== 'globe' || size.width === 0 ? { x: 0, y: 0 }
     : size.width < 768 ? { x: 0, y: -Math.max(0, size.height / 2 - Math.max(0, size.height * 0.22 - 56) / 2) }
     : { x: -(420 + 16) / 2, y: 0 };
@@ -59,9 +61,9 @@ const GlobePage: React.FC = () => {
   const night = profile.mapTheme === 'night' || (profile.mapTheme === 'auto' && resolvedTheme(profile.theme) === 'dark');
   const mobile = size.width > 0 && size.width < 768;
 
-  // Size the canvas to its box.
+  // Size the canvas to the page's map area (the globe box itself grows when a report is open, see shift).
   useEffect(() => {
-    const el = wrap.current;
+    const el = outer.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setSize({ width: el.offsetWidth, height: el.offsetHeight }));
     ro.observe(el);
@@ -174,14 +176,14 @@ const GlobePage: React.FC = () => {
   );
 
   return (
-    <div className="absolute inset-0 overflow-hidden" style={{ background: night ? '#05080a' : '#dfe8e5' }}>
+    <div ref={outer} className="absolute inset-0 overflow-hidden" style={{ background: night ? '#05080a' : '#dfe8e5' }}>
       {view === 'globe' && (
-        <div ref={wrap} className="absolute inset-0" style={{ transform: `translate(${shift.x}px, ${shift.y}px)`, transition: reduceMotion() ? undefined : 'transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1)' }} role="img" aria-label="Interactive 3D globe. Drag to turn it, scroll or pinch to zoom, tap a place for its air. For keyboard and screen readers, use the search or the list view.">
+        <div ref={wrap} className="absolute inset-0" style={{ left: shift.x * 2, top: shift.y * 2 }} role="img" aria-label="Interactive 3D globe. Drag to turn it, scroll or pinch to zoom, tap a place for its air. For keyboard and screen readers, use the search or the list view.">
           {size.width > 0 && (
             <Globe
               ref={globeEl}
-              width={size.width}
-              height={size.height}
+              width={size.width - shift.x * 2}
+              height={size.height - shift.y * 2}
               globeImageUrl={`${import.meta.env.BASE_URL}img/${night ? 'earth-night.jpg' : 'earth-blue-marble.jpg'}`}
               globeTileEngineUrl={layers.tiles && !night ? (x: number, y: number, z: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}` : undefined}
               backgroundImageUrl={night ? `${import.meta.env.BASE_URL}img/night-sky.png` : null}
