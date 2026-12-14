@@ -21,6 +21,7 @@ const SearchPage: React.FC = () => {
   const [recent, setRecent] = useState<SavedPlace[]>([]);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   const [aqis, setAqis] = useState<(number | null)[] | null>(null);
+  const [missing, setMissing] = useState<boolean[]>([]);
   const [fresh, setFresh] = useState<{ at: number; stale: boolean } | null>(null);
   const [error, setError] = useState(false);
   const [region, setRegion] = useState<Region | 'All'>('All');
@@ -31,12 +32,13 @@ const SearchPage: React.FC = () => {
   useEffect(loadMine, [session, loadMine]);
   useEffect(() => {
     setError(false); setAqis(null);
-    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setFresh({ at: r.fetchedAt, stale: r.stale }); }).catch(() => setError(true));
+    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setMissing(r.missing); setFresh({ at: r.fetchedAt, stale: r.stale }); }).catch(() => setError(true));
   }, [attempt]);
 
   const rows = useMemo(() => (aqis ? worldRows(dotCities, aqis) : []), [aqis]);
   const inRegion = filterWorld(rows, region, []);
   const shown = filterWorld(rows, region, hidden);
+  const gaps = dotCities.filter((c, i) => missing[i] && (region === 'All' || c.region === region));
 
   const savedRow = (p: Place) => saved.find(s => Math.abs(s.lat - p.lat) < 0.005 && Math.abs(s.lng - p.lng) < 0.005);
   const toggleSave = async (p: Place) => {
@@ -53,7 +55,7 @@ const SearchPage: React.FC = () => {
   return (
     <>
       <PageHeader title="Search" sub="Find any city, address or coordinates, then open its live report on the map." />
-      <div className="max-w-2xl"><PlaceSearch autoFocus onPick={p => navigate(mapLink(p))} /></div>
+      <div className="max-w-2xl"><PlaceSearch recentWhenEmpty={false} onPick={p => navigate(mapLink(p))} /></div>
 
       {recent.length > 0 && (
         <section aria-labelledby="recent-h" className="mt-8">
@@ -104,9 +106,15 @@ const SearchPage: React.FC = () => {
                         : <button onClick={() => toggleSave(p)} aria-pressed="false" className="btn btn-ghost btn-icon h-9 w-9" aria-label={`Save ${r.city.name}`} title="Save"><BookmarkIcon className="w-4 h-4" /></button>}</td>
                     </tr>
                   );
-                })}</tbody>
+                })}
+                {gaps.map(c => (
+                  <tr key={c.name}>
+                    <td className="pl-4"><span className="font-semibold">{c.name}</span><span className="block text-sm text-muted">{c.country}</span></td>
+                    <td colSpan={3} className="text-sm text-muted pr-4">Data probably missing: the model returned 0 for every pollutant.</td>
+                  </tr>
+                ))}</tbody>
               </table>
-              {shown.length === 0 && <p className="p-4 text-muted">No cities match this region and these categories.</p>}
+              {shown.length === 0 && !gaps.length && <p className="p-4 text-muted">No cities match this region and these categories.</p>}
             </div>
           </div>
         )}
