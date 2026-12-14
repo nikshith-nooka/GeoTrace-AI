@@ -79,7 +79,7 @@ export function windowAdvice(aqi: number, sensitivities: Sensitivity[]): string 
   if (lvl === 0) return 'Good air: go ahead.';
   if (lvl === 1) return 'Fine for most people. If you are unusually sensitive, keep it shorter or easier.';
   if (lvl === 2) return sensitivities.length ? 'Even the best hours reach a level that affects your group: keep it short and easy, or move it indoors.' : 'Fine for most people, but sensitive groups should keep it short and easy.';
-  return 'Even the best hours are unhealthy: move it indoors or to another day.';
+  return `Even the best hours are unhealthy${sensitivities.length && level(aqi) === 2 ? ' for your group' : ''}: move it indoors or to another day.`;
 }
 
 export interface Briefing {
