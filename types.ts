@@ -1,28 +1,4 @@
 
-export interface TeamMember {
-  name: string;
-  role: string;
-  contact: string;
-  image: string;
-}
-
-export interface AQIData {
-  location: string;
-  aqi: number;
-  status: 'Good' | 'Moderate' | 'Unhealthy' | 'Very Unhealthy' | 'Hazardous';
-  pollutants: {
-    pm25: number;
-    pm10: number;
-    o3: number;
-    no2: number;
-  };
-}
-
-export interface PredictionPoint {
-  time: string;
-  aqi: number;
-}
-
 export interface Hazard {
   title: string;
   description: string;
@@ -44,7 +20,7 @@ export interface LocationAnalysisResult {
   recommendation: string; // Used for "Overall Assessment" text
   hazards: Hazard[];
   facilities: Facility[];
-  facilitiesUnavailable?: boolean; // the places service could not be reached
+  facilitiesPending?: boolean; // not in the places cache yet: the screen loads them with nearbyFacilities()
   locationImageUrl?: string;
   forecast?: { hour: string; val: number }[]; // next 24 h from the live forecast (Now, +6h ... +24h)
 }
