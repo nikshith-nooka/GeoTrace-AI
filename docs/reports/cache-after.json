@@ -1,0 +1,73 @@
+{
+ "label": "after",
+ "date": "2026-12-14T19:02:48.439Z",
+ "total": {
+  "requests": 19,
+  "ms": 21340
+ },
+ "byHost": {
+  "air-quality-api.open-meteo.com": 6,
+  "geocoding-api.open-meteo.com": 4,
+  "overpass-api.de": 2,
+  "overpass.private.coffee": 2,
+  "overpass.kumi.systems": 2,
+  "nominatim.openstreetmap.org": 3
+ },
+ "steps": [
+  {
+   "step": "dashboard: home air and saved places",
+   "requests": 2,
+   "ms": 705
+  },
+  {
+   "step": "search: world list",
+   "requests": 1,
+   "ms": 191
+  },
+  {
+   "step": "search: typing \"par\"",
+   "requests": 4,
+   "ms": 1231
+  },
+  {
+   "step": "map: open Paris",
+   "requests": 1,
+   "ms": 175
+  },
+  {
+   "step": "map: nearby places for Paris",
+   "requests": 8,
+   "ms": 17763
+  },
+  {
+   "step": "map: tap a spot (place name)",
+   "requests": 2,
+   "ms": 1102
+  },
+  {
+   "step": "data: home 30 days",
+   "requests": 1,
+   "ms": 173
+  },
+  {
+   "step": "dashboard again, two parts asking at once",
+   "requests": 0,
+   "ms": 0
+  },
+  {
+   "step": "map again: world dots and Paris",
+   "requests": 0,
+   "ms": 0
+  },
+  {
+   "step": "search again: typing \"par\"",
+   "requests": 0,
+   "ms": 0
+  },
+  {
+   "step": "data again: home 30 days",
+   "requests": 0,
+   "ms": 0
+  }
+ ]
+}
