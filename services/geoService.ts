@@ -1,7 +1,8 @@
 // The five functions the screens call, with the same names and result shapes as before.
 // Live facts (air quality, place names, hospitals and parks) come from free public services (airData.ts);
 // the photo check and the chat run on the device.
-import type { CityHealthSnapshot, Facility, LocationAnalysisResult } from '../types';
+import type { CityHealthSnapshot, Facility, LocationAnalysisResult, Place } from '../types';
+import { loadProfile } from './profile';
 import { cachedPlaces, fetchAir, nearbyPlaces, parseCoords, placeName, satelliteImageUrl, searchPlace, NetworkError, type PlacesSource } from './airData';
 import { buildCitySnapshot, buildLocationAnalysis, pickFacilities } from './airReport';
 import { majorCities } from '../data/cities';
@@ -10,11 +11,14 @@ export { NetworkError };
 
 /** Last place looked at, so the dashboard and the chat can talk about it. */
 export const LAST_PLACE_KEY = 'geotrace_last_place';
-export interface Place { name: string; lat: number; lng: number }
+export type { Place };
 export function rememberPlace(p: Place) {
   try { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify(p)); } catch { /* ignore */ }
 }
+/** The place to talk about when none is named: the person's home city, then the last place looked at, then New Delhi. */
 export function lastPlace(): Place {
+  const home = loadProfile().homeCity;
+  if (home) return home;
   try {
     const p = JSON.parse(localStorage.getItem(LAST_PLACE_KEY) || 'null');
     if (p && typeof p.lat === 'number') return p;
