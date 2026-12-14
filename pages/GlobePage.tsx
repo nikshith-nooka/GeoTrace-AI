@@ -1,288 +1,327 @@
-
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import Globe from 'react-globe.gl';
-import { analyzeLocationByCoordinates, geocodeLocation, getCityHealthSnapshot, NetworkError } from '../services/geoService';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Globe, { type GlobeMethods } from 'react-globe.gl';
+import { useSearchParams } from 'react-router-dom';
+import { analyzeLocationByCoordinates, getCityHealthSnapshot, NetworkError } from '../services/geoService';
 import { currentAqiMany } from '../services/airData';
-import { aqiColor } from '../services/aqi';
-import type { LocationAnalysisResult, Facility, CityHealthSnapshot } from '../types';
+import { aqiColor, category } from '../services/aqi';
+import { categoryCounts, filterWorld, worldRows, type WorldRow } from '../services/explore';
+import { addHistory } from '../services/accounts';
+import { saveProfile, useProfile } from '../services/profile';
+import type { CityHealthSnapshot, Facility, LocationAnalysisResult, Place } from '../types';
+import { dotCities, majorCities, REGIONS, type City, type Region } from '../data/cities';
 import { LocationReport } from '../components/LocationReport';
 import { CityHealthReport } from '../components/CityHealthReport';
-import { MagnifyingGlassIcon, CloseIcon } from '../components/icons';
-import { LoadingSpinner } from '../components/LoadingSpinner';
-import { majorCities, dotCities, City } from '../data/cities';
-import { BackButton } from '../components/BackButton';
+import { PlaceSearch } from '../components/PlaceSearch';
+import { resolvedTheme } from '../components/AppShell';
+import { AqiBadge, AqiLegend, ErrorState, Skeleton } from '../components/ui';
+import { CloseIcon, GlobeIcon, LayersIcon, ListIcon, MinusIcon, PlusIcon, ResetIcon } from '../components/icons';
 
-// Flat dots coloured by the live AQI of world cities (one request, cached for an hour).
-const dotColor = aqiColor;
 const DOTS_KEY = 'geotrace_city_dots';
-
-const CACHE_TTL_MS = 60 * 60 * 1000; // globe dots
+const DOTS_TTL_MS = 60 * 60 * 1000;
 const friendly = (err: unknown, fallback: string) => (err instanceof NetworkError ? err.message : fallback);
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // tooltip HTML: names come from outside services
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hasWebGL = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
 
-export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [locationAnalysis, setLocationAnalysis] = useState<{ result: LocationAnalysisResult, imageUrl: string | null } | null>(null);
-  const [citySnapshot, setCitySnapshot] = useState<CityHealthSnapshot | null>(null);
-  const [analysisType, setAnalysisType] = useState<'location' | 'city' | null>(null);
-  const [heatmapData, setHeatmapData] = useState<any[]>([]);
-  
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const [clickedCoords, setClickedCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const globeEl = useRef<any>(null);
+type Panel =
+  | { kind: 'location'; coords: Place; result?: { result: LocationAnalysisResult; imageUrl: string | null }; error?: string }
+  | { kind: 'city'; city: City; snapshot?: CityHealthSnapshot; error?: string };
 
-  const [globeDimensions, setGlobeDimensions] = useState({ width: 0, height: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
-  
-  const [isGlobeReady, setIsGlobeReady] = useState(false);
-  const [hoveredLabel, setHoveredLabel] = useState<any | null>(null);
+interface Layers { dots: boolean; labels: boolean; places: boolean; tiles: boolean }
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  
-  const [panelTitle, setPanelTitle] = useState('Analysis');
-  const [facilityPoints, setFacilityPoints] = useState<any[]>([]);
-  const language = 'English';
+/** The map workspace: the 3D globe (or an accessible list), search, layers, controls and the report panel. */
+const GlobePage: React.FC = () => {
+  const profile = useProfile();
+  const [params, setParams] = useSearchParams();
+  const globeEl = useRef<GlobeMethods | undefined>(undefined);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [webgl] = useState(hasWebGL);
+  const [view, setView] = useState<'globe' | 'list'>(() => (hasWebGL() ? 'globe' : 'list'));
+  const [aqis, setAqis] = useState<(number | null)[] | null>(null);
+  const [dotsError, setDotsError] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [layers, setLayers] = useState<Layers>({ dots: true, labels: true, places: true, tiles: true });
+  const [hidden, setHidden] = useState<number[]>([]);
+  const [region, setRegion] = useState<Region | 'All'>('All');
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [hoverLabel, setHoverLabel] = useState<City | null>(null);
+  const reqSeq = useRef(0);
+  const titleId = 'report-title';
 
+  const night = profile.mapTheme === 'night' || (profile.mapTheme === 'auto' && resolvedTheme(profile.theme) === 'dark');
+  const mobile = size.width > 0 && size.width < 768;
+
+  // Size the canvas to its box.
   useEffect(() => {
-    const handleResize = () => {
-      if (containerRef.current) {
-        setGlobeDimensions({
-          width: containerRef.current.offsetWidth,
-          height: containerRef.current.offsetHeight,
-        });
-      }
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ width: el.offsetWidth, height: el.offsetHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view]);
 
+  // Live AQI for the 50 cities: one request, kept for an hour.
   useEffect(() => {
-    const toDots = (aqis: (number | null)[]) => dotCities.flatMap((c, i) => {
-      const aqi = aqis[i];
-      return aqi == null ? [] : [{ lat: c.lat, lng: c.lng, size: 0.5, color: dotColor(aqi) }];
-    });
     try {
       const hit = JSON.parse(localStorage.getItem(DOTS_KEY) || 'null');
-      if (hit && Date.now() - hit.at < CACHE_TTL_MS) { setHeatmapData(toDots(hit.aqis)); return; }
+      if (hit && Date.now() - hit.at < DOTS_TTL_MS && hit.aqis?.length === dotCities.length) { setAqis(hit.aqis); return; }
     } catch { /* ignore */ }
-    currentAqiMany(dotCities).then(aqis => {
-      setHeatmapData(toDots(aqis));
-      try { localStorage.setItem(DOTS_KEY, JSON.stringify({ at: Date.now(), aqis })); } catch { /* ignore */ }
-    }).catch(() => { /* offline: the globe still works without the dots */ });
+    currentAqiMany(dotCities).then(v => {
+      setAqis(v);
+      try { localStorage.setItem(DOTS_KEY, JSON.stringify({ at: Date.now(), aqis: v })); } catch { /* ignore */ }
+    }).catch(() => setDotsError(true));
   }, []);
+
+  const rows = useMemo(() => (aqis ? worldRows(dotCities, aqis) : []), [aqis]);
+  const shownRows = useMemo(() => filterWorld(rows, region, hidden), [rows, region, hidden]);
+
+  // Keep the GPU quiet when the tab is hidden; cap the pixel ratio on phones.
+  useEffect(() => {
+    const onVis = () => { const g = globeEl.current; if (!g) return; document.hidden ? g.pauseAnimation() : g.resumeAnimation(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const onReady = () => {
+    const g = globeEl.current;
+    if (!g) return;
+    g.renderer().setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
+    // A deep link can ask to fly before the globe exists; go there instead of the default view.
+    g.pointOfView(flyTo.current ?? { altitude: mobile ? 2.8 : 2.2 }, reduceMotion() ? 0 : 800);
+  };
+  const flyTo = useRef<{ lat: number; lng: number; altitude: number } | null>(null);
+  const fly = (lat: number, lng: number, altitude: number) => { flyTo.current = { lat, lng, altitude }; globeEl.current?.pointOfView(flyTo.current, reduceMotion() ? 0 : 1000); };
+
+  const openLocation = useCallback(async (p: Place, named = true) => {
+    const n = ++reqSeq.current;
+    fly(p.lat, p.lng, 0.45);
+    setFacilities([]);
+    setPanel({ kind: 'location', coords: p });
+    try {
+      const res = await analyzeLocationByCoordinates(p.lat, p.lng, 'English', named ? p.name : undefined);
+      if (n !== reqSeq.current) return; // a newer pick replaced this one
+      setPanel({ kind: 'location', coords: p, result: { result: res.analysis, imageUrl: res.imageUrl } });
+      addHistory({ name: res.analysis.locationName, lat: p.lat, lng: p.lng }).catch(() => {});
+    } catch (err) {
+      if (n === reqSeq.current) setPanel({ kind: 'location', coords: p, error: friendly(err, 'The air quality for this spot could not be loaded.') });
+    }
+  }, []);
+
+  const openCity = useCallback(async (city: City) => {
+    const n = ++reqSeq.current;
+    fly(city.lat, city.lng, 0.4);
+    setFacilities([]);
+    setPanel({ kind: 'city', city });
+    try {
+      const snapshot = await getCityHealthSnapshot(city.name, city.country, 'English');
+      if (n === reqSeq.current) setPanel({ kind: 'city', city, snapshot });
+    } catch (err) {
+      if (n === reqSeq.current) setPanel({ kind: 'city', city, error: friendly(err, "This city's 30-day report could not be loaded.") });
+    }
+  }, []);
+
+  // Deep link: /map?lat=..&lng=..&name=..
+  useEffect(() => {
+    const lat = Number(params.get('lat')), lng = Number(params.get('lng'));
+    if (params.has('lat') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const name = params.get('name');
+      openLocation({ name: name || '', lat, lng }, !!name);
+      setParams({}, { replace: true });
+    }
+  }, [params, openLocation, setParams]);
+
+  const close = useCallback(() => {
+    reqSeq.current++;
+    setPanel(null);
+    setFacilities([]);
+    const g = globeEl.current;
+    if (g) g.pointOfView({ ...g.pointOfView(), altitude: mobile ? 2.8 : 2.2 }, reduceMotion() ? 0 : 800);
+  }, [mobile]);
 
   useEffect(() => {
-    if (isGlobeReady && globeEl.current) {
-      globeEl.current.pointOfView({ altitude: 2.2 }, 800);
-    }
-  }, [isGlobeReady]);
-  
-  const openPanel = (title: string) => {
-    setPanelTitle(title);
-    setIsPanelOpen(true);
-    setIsLoading(true);
-    setError(null);
-    setLocationAnalysis(null);
-    setCitySnapshot(null);
-    setFacilityPoints([]); 
-  };
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panel, close]);
+  useEffect(() => {
+    if (panel && (panel.kind === 'location' ? panel.result : panel.snapshot)) document.getElementById(titleId)?.focus({ preventScroll: true });
+  }, [panel]);
 
-  const startLocationAnalysis = useCallback(async (lat: number, lng: number, locationName?: string) => {
-    if (isLoading) return;
-    
-    // Snappy transition
-    if (globeEl.current) {
-      globeEl.current.pointOfView({ lat, lng, altitude: 0.4 }, 1000);
-    }
+  const zoom = (f: number) => { const g = globeEl.current; if (!g) return; const p = g.pointOfView(); g.pointOfView({ ...p, altitude: Math.min(4, Math.max(0.12, p.altitude * f)) }, reduceMotion() ? 0 : 400); };
 
-    setClickedCoords({ lat, lng });
-    setAnalysisType('location');
-    openPanel(locationName || 'Loading...');
+  type Pt = { lat: number; lng: number; color: string; r: number; tip: string; row?: WorldRow };
+  const points = useMemo<Pt[]>(() => [
+    ...(layers.dots ? shownRows.map(r => ({ lat: r.city.lat, lng: r.city.lng, color: aqiColor(r.aqi), r: 0.55, row: r, tip: `<b>${esc(r.city.name)}</b><br>US AQI ${r.aqi}, ${esc(category(r.aqi))}` })) : []),
+    ...(layers.places ? facilities.map(f => ({ lat: f.lat, lng: f.lng, color: '#2443b0', r: 0.12, tip: `<b>${esc(f.name)}</b><br>${f.type}` })) : []),
+  ], [layers.dots, layers.places, shownRows, facilities]);
+  const rings = panel?.kind === 'location' ? [panel.coords] : panel?.kind === 'city' ? [panel.city] : [];
+  const onFacilities = useCallback((f: Facility[]) => setFacilities(f), []);
 
-    try {
-      const { analysis, imageUrl } = await analyzeLocationByCoordinates(lat, lng, language, locationName);
-      // The panel reads { result, imageUrl }; the old code stored { analysis, imageUrl }, so the report never showed.
-      const entry = { result: analysis, imageUrl };
-      setLocationAnalysis(entry);
-      setPanelTitle(analysis.locationName);
-    } catch (err) {
-      setError(friendly(err, "Sorry, we could not load the air quality for this spot. Please try again."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isLoading]);
-
-  const startCityAnalysis = useCallback(async (city: City) => {
-    if (isLoading) return;
-    if (globeEl.current) {
-        globeEl.current.pointOfView({ lat: city.lat, lng: city.lng, altitude: 0.35 }, 1200);
-    }
-
-    setClickedCoords({ lat: city.lat, lng: city.lng });
-    setAnalysisType('city');
-    openPanel(city.name);
-
-    try {
-        const snapshot = await getCityHealthSnapshot(city.name, city.country, language);
-        setCitySnapshot(snapshot);
-    } catch (err) {
-        setError(friendly(err, "Sorry, we could not load this city's report. Please try again."));
-    } finally {
-        setIsLoading(false);
-    }
-  }, [isLoading]);
-
-  const handleGlobeClick = useCallback(({ lat, lng }: { lat: number, lng: number }) => {
-    startLocationAnalysis(lat, lng);
-  }, [startLocationAnalysis]);
-
-  const handleSearch = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim() || isSearching) return;
-    setIsSearching(true);
-    setSearchError(null);
-    try {
-        const { lat, lng, foundLocationName } = await geocodeLocation(searchQuery);
-        startLocationAnalysis(lat, lng, foundLocationName);
-    } catch (err) {
-        setSearchError(friendly(err, "We could not find that place. Try a city name."));
-    } finally {
-        setIsSearching(false);
-    }
-  }, [searchQuery, isSearching, startLocationAnalysis]);
-  
-  const closePanel = useCallback(() => {
-      setIsPanelOpen(false);
-      setSearchQuery('');
-      setSearchError(null);
-      setAnalysisType(null);
-      setClickedCoords(null);
-      setFacilityPoints([]);
-      if (globeEl.current) {
-          const currentPos = globeEl.current.pointOfView();
-          globeEl.current.pointOfView({ ...currentPos, altitude: 2.2 }, 800);
-      }
-  }, []);
-
-  const handleFacilitiesFound = useCallback((facilities: Facility[]) => {
-      if (clickedCoords && facilities.length > 0 && globeEl.current) {
-          const points = facilities.map(f => ({
-              lat: f.lat,
-              lng: f.lng,
-              name: f.name,
-              color: f.type === 'Hospital' ? '#e11d48' : '#10b981'
-          }));
-          setFacilityPoints(points);
-      }
-  }, [clickedCoords]);
-
-  const combinedPoints = useMemo(() => [...facilityPoints, ...heatmapData], [facilityPoints, heatmapData]);
+  const sheet = panel && (
+    <aside aria-labelledby={titleId} className={`absolute z-30 bg-surface text-ink shadow-float flex flex-col overflow-hidden
+      inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4 h-[78dvh] rounded-t-2xl md:inset-x-auto md:top-4 md:right-4 md:h-auto md:w-[420px] md:rounded-card border border-line sheet-in`}>
+      <div className="md:hidden mx-auto mt-2 h-1.5 w-10 rounded-full bg-line" aria-hidden="true" />
+      <button onClick={close} className="absolute top-3 right-3 z-10 btn btn-secondary btn-icon h-9 w-9 shadow-lift" aria-label="Close the report"><CloseIcon className="w-4 h-4" /></button>
+      <div className="flex-1 overflow-y-auto app-scroll">
+        {panel.kind === 'location' && !panel.result && !panel.error && <ReportSkeleton title={panel.coords.name} />}
+        {panel.kind === 'city' && !panel.snapshot && !panel.error && <ReportSkeleton title={panel.city.name} />}
+        {panel.error && <div className="p-5 pt-14 space-y-3"><h2 id={titleId} tabIndex={-1} className="h-section outline-none">{panel.kind === 'city' ? panel.city.name : panel.coords.name || 'This spot'}</h2><ErrorState message={panel.error} onRetry={() => (panel.kind === 'city' ? openCity(panel.city) : openLocation(panel.coords, !!panel.coords.name))} /></div>}
+        {panel.kind === 'location' && panel.result && <LocationReport result={panel.result.result} imageUrl={panel.result.imageUrl} coords={panel.coords} onFacilitiesFound={onFacilities} titleId={titleId} />}
+        {panel.kind === 'city' && panel.snapshot && <CityHealthReport snapshot={panel.snapshot} titleId={titleId} />}
+      </div>
+    </aside>
+  );
 
   return (
-    <div ref={containerRef} className="fixed inset-0 w-full h-full overflow-hidden bg-black z-40">
-      {globeDimensions.width > 0 && (
-          <Globe
-            ref={globeEl}
-            width={globeDimensions.width}
-            height={globeDimensions.height}
-            globeImageUrl={`${import.meta.env.BASE_URL}img/earth-blue-marble.jpg`}
-            globeTileEngineUrl={(x: number, y: number, z: number) => 
-                `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
-            }
-            backgroundImageUrl={`${import.meta.env.BASE_URL}img/night-sky.png`}
-            onGlobeClick={handleGlobeClick}
-            atmosphereColor="#38bdf8"
-            atmosphereAltitude={0.15}
-            onGlobeReady={() => setIsGlobeReady(true)}
-            
-            // ENSURE NO STICKS: pointAltitude is 0. 
-            pointsData={combinedPoints}
-            pointLat="lat"
-            pointLng="lng"
-            pointColor="color"
-            pointAltitude={0} 
-            pointRadius={(d: any) => d.size || 0.4}
-            pointLabel="name"
-
-            labelsData={majorCities}
-            labelLat="lat"
-            labelLng="lng"
-            labelText="name"
-            labelSize={(d: any) => d === hoveredLabel ? 1.0 : 0.6}
-            labelDotRadius={0.4}
-            labelColor={(d: any) => d === hoveredLabel ? '#fbbf24' : '#fff'}
-            labelAltitude={0.01}
-            onLabelClick={(label: any) => startCityAnalysis(label as City)}
-            onLabelHover={(label: any) => {
-                setHoveredLabel(label);
-                if (containerRef.current) containerRef.current.style.cursor = label ? 'pointer' : 'default';
-            }}
-          />
+    <div className="absolute inset-0 overflow-hidden" style={{ background: night ? '#05080a' : '#dfe8e5' }}>
+      {view === 'globe' && (
+        <div ref={wrap} className="absolute inset-0" role="img" aria-label="Interactive 3D globe. Drag to turn it, scroll or pinch to zoom, tap a place for its air. For keyboard and screen readers, use the search or the list view.">
+          {size.width > 0 && (
+            <Globe
+              ref={globeEl}
+              width={size.width}
+              height={size.height}
+              globeImageUrl={`${import.meta.env.BASE_URL}img/${night ? 'earth-night.jpg' : 'earth-blue-marble.jpg'}`}
+              globeTileEngineUrl={layers.tiles && !night ? (x: number, y: number, z: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}` : undefined}
+              backgroundImageUrl={night ? `${import.meta.env.BASE_URL}img/night-sky.png` : null}
+              backgroundColor={night ? '#05080a' : '#dfe8e5'}
+              atmosphereColor={night ? '#7ea2ff' : '#7fb3d5'}
+              atmosphereAltitude={0.15}
+              onGlobeReady={onReady}
+              onGlobeClick={({ lat, lng }) => openLocation({ name: '', lat, lng }, false)}
+              pointsData={points}
+              pointLat="lat"
+              pointLng="lng"
+              pointColor="color"
+              pointAltitude={0.006}
+              pointRadius="r"
+              pointLabel="tip"
+              onPointClick={(p: object) => { const r = (p as Pt).row; if (r) openLocation({ name: `${r.city.name}, ${r.city.country}`, lat: r.city.lat, lng: r.city.lng }); }}
+              ringsData={rings}
+              ringLat="lat"
+              ringLng="lng"
+              ringColor={() => (t: number) => `rgba(147,170,255,${1 - t})`}
+              ringMaxRadius={2.5}
+              ringPropagationSpeed={reduceMotion() ? 0 : 1.5}
+              ringRepeatPeriod={1400}
+              labelsData={layers.labels ? majorCities : []}
+              labelLat="lat"
+              labelLng="lng"
+              labelText="name"
+              labelSize={(d: object) => (d === hoverLabel ? 1.0 : 0.65)}
+              labelDotRadius={0.35}
+              labelColor={(d: object) => (d === hoverLabel ? '#ffd166' : night ? '#ffffff' : '#10201c')}
+              labelAltitude={0.012}
+              labelLabel={(d: object) => `<b>${esc((d as City).name)}</b><br>Tap for the last 30 days`}
+              onLabelClick={(d: object) => openCity(d as City)}
+              onLabelHover={(d: object | null) => { setHoverLabel(d as City | null); if (wrap.current) wrap.current.style.cursor = d ? 'pointer' : ''; }}
+            />
+          )}
+        </div>
       )}
 
-      {/* Optimized Header */}
-      <div className={`absolute top-0 left-0 right-0 p-6 flex flex-col items-center transition-all duration-500 z-50 ${isPanelOpen ? 'opacity-0 -translate-y-full' : 'opacity-100'}`}>
-        <div className="max-w-[700px] w-full flex items-center gap-4 bg-white/95 backdrop-blur-xl px-5 py-2 rounded-full border border-white shadow-2xl">
-          <BackButton onClick={onBack} className="p-2.5 bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100 shadow-none" />
-          <div className="h-6 w-px bg-slate-200"></div>
-          <form onSubmit={handleSearch} className="flex-grow flex items-center">
-             <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search location..."
-                className="w-full bg-transparent border-none focus:ring-0 text-slate-800 placeholder-slate-400 font-bold text-sm"
-                disabled={isSearching}
-              />
-              <button type="submit" className="p-2 bg-sky-500 text-white rounded-full hover:bg-sky-600 transition-all shadow-md active:scale-90">
-                {isSearching ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <MagnifyingGlassIcon className="w-4 h-4" />}
-              </button>
-          </form>
+      {view === 'list' && (
+        <div className="absolute inset-0 overflow-y-auto app-scroll bg-canvas pt-36 md:pt-24 pb-28 px-4 md:pl-6 md:pr-[460px]">
+          <ListView rows={shownRows} loading={!aqis && !dotsError} error={dotsError} onOpen={r => openLocation({ name: `${r.city.name}, ${r.city.country}`, lat: r.city.lat, lng: r.city.lng })} onCity={openCity} webgl={webgl} />
         </div>
-        {searchError && <p role="alert" className="mt-3 px-5 py-2 rounded-full bg-white/95 text-rose-600 text-[11px] font-bold shadow-xl">{searchError}</p>}
+      )}
+
+      {/* Search and view switch */}
+      <div className={`absolute z-20 top-3 left-3 right-3 md:right-auto md:w-[440px] space-y-2 ${panel ? (mobile ? 'hidden' : 'md:max-w-[calc(100%-472px)]') : ''}`}>
+        <PlaceSearch onPick={p => openLocation(p)} compact />
       </div>
-
-      {/* Fast Transition Side Panel */}
-      <div className={`absolute top-0 right-0 h-full w-full max-w-[460px] bg-white shadow-2xl transition-transform duration-300 ease-out z-[60] ${isPanelOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        <div className="h-full flex flex-col relative">
-            <button onClick={closePanel} className="absolute top-4 right-4 z-[70] w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-900 shadow-sm transition-all active:scale-90">
-                <CloseIcon className="w-4 h-4" />
-            </button>
-
-            <div className="flex-grow overflow-y-auto custom-scrollbar">
-                {isLoading && (
-                    <div className="flex flex-col items-center justify-center h-full p-10 text-center gap-5">
-                        <LoadingSpinner />
-                        <p className="text-[9px] text-slate-400 font-black uppercase tracking-[0.2em]">Getting live air data...</p>
-                    </div>
-                )}
-                {error && <div className="m-6 p-5 bg-rose-50 text-rose-600 rounded-xl border border-rose-100 font-bold text-xs">{error}</div>}
-                {locationAnalysis && analysisType === 'location' && clickedCoords && (
-                  <LocationReport 
-                    result={locationAnalysis.result} 
-                    imageUrl={locationAnalysis.imageUrl} 
-                    coords={clickedCoords} 
-                    onFacilitiesFound={handleFacilitiesFound} 
-                  />
-                )}
-                {citySnapshot && analysisType === 'city' && <CityHealthReport snapshot={citySnapshot} />}
-            </div>
-        </div>
-      </div>
-
-      {/* Data credits (required by the imagery and data licences) */}
-      <p className="absolute bottom-1 right-3 z-10 text-[8px] text-white/40 pointer-events-none">Imagery © Esri, Maxar, Earthstar Geographics · Air data: Copernicus CAMS via Open-Meteo · Places © OpenStreetMap contributors</p>
-
-      {/* Compact Hint */}
-      <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 transition-all duration-500 z-10 ${isPanelOpen ? 'opacity-0 scale-90' : 'opacity-100 scale-100'}`}>
-          <div className="bg-white/90 backdrop-blur-lg py-2 px-6 rounded-full border border-white shadow-xl flex items-center gap-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
-              <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Tap anywhere on the globe or a city name to see its air</p>
+      <div className={`absolute z-20 right-3 ${panel ? "top-16" : "top-16 lg:top-3"} flex gap-2 ${panel && !mobile ? 'md:right-[448px]' : ''} ${panel && mobile ? 'hidden' : ''}`}>
+        {webgl && (
+          <div className="inline-flex rounded-xl bg-surface border border-line shadow-lift p-1" role="group" aria-label="View">
+            <button onClick={() => setView('globe')} aria-pressed={view === 'globe'} className={`btn btn-sm h-8 ${view === 'globe' ? 'bg-sunken' : 'btn-ghost'}`}><GlobeIcon className="w-4 h-4" />Globe</button>
+            <button onClick={() => setView('list')} aria-pressed={view === 'list'} className={`btn btn-sm h-8 ${view === 'list' ? 'bg-sunken' : 'btn-ghost'}`}><ListIcon className="w-4 h-4" />List</button>
           </div>
+        )}
+        <div className="relative">
+          <button onClick={() => setLayersOpen(o => !o)} aria-expanded={layersOpen} aria-controls="layers-panel" className="btn btn-secondary btn-sm h-10 shadow-lift"><LayersIcon className="w-4 h-4" />Layers</button>
+          {layersOpen && (
+            <div id="layers-panel" className="absolute right-0 mt-2 w-72 panel shadow-float p-4 space-y-4 z-30">
+              <fieldset className="space-y-2">
+                <legend className="label">Show on the map</legend>
+                {([['dots', 'Live AQI of 50 cities'], ['labels', 'City names (tap for 30 days)'], ['places', 'Nearby hospitals and parks'], ['tiles', night ? 'Close-up satellite imagery (day imagery only)' : 'Close-up satellite imagery']] as [keyof Layers, string][]).map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2.5 text-[15px] cursor-pointer">
+                    <input type="checkbox" className="w-4 h-4 accent-[rgb(var(--brand))]" checked={layers[k]} disabled={k === 'tiles' && night} onChange={e => setLayers(l => ({ ...l, [k]: e.target.checked }))} />{label}
+                  </label>
+                ))}
+              </fieldset>
+              <div>
+                <label htmlFor="region" className="label">Region</label>
+                <select id="region" value={region} onChange={e => setRegion(e.target.value as Region | 'All')} className="field h-10">
+                  <option value="All">Whole world</option>
+                  {REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
+              <fieldset>
+                <legend className="label">Globe imagery</legend>
+                <div className="flex gap-1">
+                  {(['auto', 'day', 'night'] as const).map(m => <button key={m} onClick={() => saveProfile({ mapTheme: m })} aria-pressed={profile.mapTheme === m} className={`btn btn-sm flex-1 ${profile.mapTheme === m ? 'btn-primary' : 'btn-secondary'}`}>{m === 'auto' ? 'Match theme' : m === 'day' ? 'Day' : 'Night'}</button>)}
+                </div>
+              </fieldset>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Zoom and reset */}
+      {view === 'globe' && (
+        <div className={`absolute z-20 right-3 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-16 flex flex-col gap-1.5 ${panel ? 'max-md:hidden md:right-[448px]' : ''}`}>
+          <button onClick={() => zoom(0.6)} className="btn btn-secondary btn-icon shadow-lift" aria-label="Zoom in"><PlusIcon /></button>
+          <button onClick={() => zoom(1.6)} className="btn btn-secondary btn-icon shadow-lift" aria-label="Zoom out"><MinusIcon /></button>
+          <button onClick={() => globeEl.current?.pointOfView({ lat: 20, lng: 78, altitude: mobile ? 2.8 : 2.2 }, reduceMotion() ? 0 : 800)} className="btn btn-secondary btn-icon shadow-lift" aria-label="Reset the view"><ResetIcon /></button>
+        </div>
+      )}
+
+      {/* Legend and credits */}
+      <div className={`absolute z-10 left-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-3 max-w-[calc(100%-5rem)] space-y-1.5 ${panel ? (mobile ? 'hidden' : 'md:max-w-[calc(100%-520px)]') : ''}`}>
+        {layers.dots && (
+          <div className="panel shadow-lift p-2.5 space-y-1.5">
+            <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `Live US AQI, ${shownRows.length} of ${rows.length} cities shown. Tap a category to hide it.` : 'Loading live city values...'}</p>
+            <AqiLegend hidden={hidden} onToggle={l => setHidden(h => (h.includes(l) ? h.filter(x => x !== l) : [...h, l]))} counts={aqis ? categoryCounts(filterWorld(rows, region, []).map(r => r.aqi)) : undefined} />
+          </div>
+        )}
+        <p className="text-[11px] text-muted bg-surface/85 rounded-md px-1.5 py-0.5 w-fit">Imagery © Esri, Maxar, Earthstar Geographics; NASA. Air data: Copernicus CAMS via Open-Meteo. Places © OpenStreetMap contributors.</p>
+      </div>
+
+      {sheet}
     </div>
   );
 };
+
+const ReportSkeleton: React.FC<{ title: string }> = ({ title }) => (
+  <div className="p-5 pt-6 space-y-5" aria-busy="true" aria-label="Loading the report">
+    <p className="font-display text-2xl font-semibold pr-12">{title || 'Getting live air data'}</p>
+    <Skeleton className="h-20 w-40" /><Skeleton className="h-24" /><Skeleton className="h-32" /><Skeleton className="h-40" />
+  </div>
+);
+
+/** The accessible alternative to the globe: every city with its live AQI, and the ten 30-day snapshots. */
+const ListView: React.FC<{ rows: WorldRow[]; loading: boolean; error: boolean; webgl: boolean; onOpen: (r: WorldRow) => void; onCity: (c: City) => void }> = ({ rows, loading, error, webgl, onOpen, onCity }) => (
+  <div className="max-w-2xl space-y-8">
+    {!webgl && <p className="panel p-4 text-[15px]">This browser cannot draw the 3D globe (WebGL is off or not supported), so places are listed here instead.</p>}
+    <section aria-labelledby="lv-now">
+      <h2 id="lv-now" className="h-section mb-3">Cities by live AQI, worst first</h2>
+      {loading && <div className="space-y-2">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-12" />)}</div>}
+      {error && <ErrorState message="The live city values could not be loaded. Search for a place instead." />}
+      {!loading && !error && rows.length === 0 && <p className="text-muted">No cities match the region and categories chosen in Layers and the legend.</p>}
+      <ul className="divide-y divide-line panel">{rows.map(r => (
+        <li key={r.city.name}><button onClick={() => onOpen(r)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-sunken">
+          <span className="flex-1 min-w-0"><span className="block font-semibold truncate">{r.city.name}, {r.city.country}</span><AqiBadge aqi={r.aqi} short className="text-sm text-muted" /></span>
+          <span className="font-display text-2xl font-semibold tabular">{r.aqi}</span>
+        </button></li>
+      ))}</ul>
+    </section>
+    <section aria-labelledby="lv-30">
+      <h2 id="lv-30" className="h-section mb-3">30-day snapshots</h2>
+      <div className="flex flex-wrap gap-2">{majorCities.map(c => <button key={c.name} onClick={() => onCity(c)} className="btn btn-secondary btn-sm">{c.name}</button>)}</div>
+    </section>
+  </div>
+);
+
+export default GlobePage;
