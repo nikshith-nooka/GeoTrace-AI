@@ -5,6 +5,8 @@
 //   alertAt       -> the alert banner when the air now, or in the next 24 hours, reaches this AQI (alertFor)
 //   distance      -> km or miles for nearby places; clock -> 24-hour or 12-hour times everywhere
 //   theme         -> light, dark or follow the system; mapTheme -> day or night globe imagery (auto follows theme)
+//   activity      -> what the person does outdoors (optional): the dashboard briefing finds the best window for it
+//   notify        -> browser notifications when a forecast reaches the alert level, only while the app is open
 // Settings belong to the signed-in owner (an account or the guest). With nobody signed in, the defaults apply.
 // Health text is general public guidance (US EPA AQI guidance, EPA-454/B-24-002), never a diagnosis.
 import { useSyncExternalStore } from 'react';
@@ -14,6 +16,7 @@ import { currentOwner, PROFILE_PREFIX, subscribeSession } from './accounts';
 
 export type Sensitivity = 'asthma' | 'heart' | 'children' | 'older' | 'pregnant' | 'outdoor';
 export type Theme = 'system' | 'light' | 'dark';
+export type Activity = 'run' | 'cycle' | 'kids' | 'commute';
 
 export interface Profile {
   homeCity: Place | null;
@@ -24,6 +27,8 @@ export interface Profile {
   theme: Theme;
   mapTheme: 'auto' | 'day' | 'night';
   setup: 'done' | 'skipped' | null; // null: the setup has not been offered yet
+  activity: Activity | null;
+  notify: boolean;
 }
 
 export const SENSITIVITIES: { id: Sensitivity; label: string; hint: string }[] = [
@@ -35,6 +40,14 @@ export const SENSITIVITIES: { id: Sensitivity; label: string; hint: string }[] =
   { id: 'outdoor', label: 'Exercise or work outdoors', hint: 'Long or hard effort outside' },
 ];
 
+/** What people do outdoors, with the hours it usually happens and how long a window to look for. */
+export const ACTIVITIES: { id: Activity; label: string; noun: string; ranges: [number, number][]; length: number }[] = [
+  { id: 'run', label: 'Run', noun: 'your run', ranges: [[5, 22]], length: 2 },
+  { id: 'cycle', label: 'Cycle', noun: 'your ride', ranges: [[5, 22]], length: 2 },
+  { id: 'kids', label: 'Walk or play with children', noun: 'time outside with the children', ranges: [[7, 20]], length: 2 },
+  { id: 'commute', label: 'Walk or cycle to work', noun: 'your commute', ranges: [[6, 10], [16, 20]], length: 1 },
+];
+
 export const ALERT_LEVELS = [
   { aqi: 51, label: 'Moderate or worse', hint: 'AQI above 50' },
   { aqi: 101, label: 'Unhealthy for sensitive groups or worse', hint: 'AQI above 100' },
@@ -42,9 +55,9 @@ export const ALERT_LEVELS = [
   { aqi: 201, label: 'Very unhealthy or worse', hint: 'AQI above 200' },
 ] as const;
 
-export const DEFAULT_PROFILE: Profile = { homeCity: null, sensitivities: [], distance: 'km', clock: '24h', alertAt: 101, theme: 'system', mapTheme: 'auto', setup: null };
+export const DEFAULT_PROFILE: Profile = { homeCity: null, sensitivities: [], distance: 'km', clock: '24h', alertAt: 101, theme: 'system', mapTheme: 'auto', setup: null, activity: null, notify: false };
 
-const ALERT_VALUES: number[] = ALERT_LEVELS.map(a => a.aqi);
+export const ALERT_VALUES: number[] = ALERT_LEVELS.map(a => a.aqi);
 
 /** Reads stored settings, dropping anything malformed or unknown, so a bad value can never break a screen. */
 export function parseProfile(raw: unknown): Profile {
@@ -62,6 +75,8 @@ export function parseProfile(raw: unknown): Profile {
     theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system',
     mapTheme: p.mapTheme === 'day' || p.mapTheme === 'night' ? p.mapTheme : 'auto',
     setup: p.setup === 'done' || p.setup === 'skipped' ? p.setup : null,
+    activity: ACTIVITIES.some(a => a.id === p.activity) ? p.activity as Activity : null,
+    notify: p.notify === true,
   };
 }
 
