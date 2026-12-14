@@ -5,12 +5,11 @@ import { briefingFor } from '../services/briefing';
 import { alertForPlace, placesToWatch, type Watched } from '../services/notify';
 import { ACTIVITIES, formatHour, saveProfile, useProfile, type Activity } from '../services/profile';
 import { useSession } from '../services/accounts';
-import { category } from '../services/aqi';
+import { category, modelGap } from '../services/aqi';
 import { AqiBadge, EmptyState, ErrorState, Skeleton, StaleNote } from './ui';
 import { AlertIcon, BellIcon, BookmarkIcon, GlobeIcon, PinIcon } from './icons';
 
 const mapLink = (p: { lat: number; lng: number; name: string }) => `/map?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(4)}&name=${encodeURIComponent(p.name)}`;
-const gap = (c: AirLite['current']) => [c.pm2_5, c.pm10, c.nitrogen_dioxide, c.ozone].every(v => v === 0);
 
 type State = { places: Watched[]; airs: AirLite[]; at: number; stale: boolean } | { error: string } | null;
 
@@ -35,7 +34,7 @@ export const Briefing: React.FC = () => {
 
   const t = (s: string) => formatHour(s, profile.clock);
   const ready = state && 'places' in state ? state : null;
-  const alerts = ready ? ready.places.flatMap((p, i) => { const a = ready.airs[i] && !gap(ready.airs[i].current) ? alertForPlace(ready.airs[i], p.alertAt) : null; return a ? [{ p, a }] : []; }) : [];
+  const alerts = ready ? ready.places.flatMap((p, i) => { const a = ready.airs[i] && !modelGap(ready.airs[i].current) ? alertForPlace(ready.airs[i], p.alertAt) : null; return a ? [{ p, a }] : []; }) : [];
 
   return (
     <section aria-labelledby="brief-h" className="mt-10 space-y-4">
@@ -75,7 +74,7 @@ export const Briefing: React.FC = () => {
       {ready && ready.places.length > 0 && (
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{ready.places.map((p, i) => {
           const air = ready.airs[i];
-          const missing = !air || gap(air.current);
+          const missing = !air || modelGap(air.current);
           const b = air && !missing ? briefingFor(air, air.current.us_aqi, profile) : null;
           return (
             <li key={p.key} className="panel p-4 flex flex-col gap-3">
