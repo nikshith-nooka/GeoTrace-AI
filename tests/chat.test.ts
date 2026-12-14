@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { intentOf, placeIn, reply, retrieve } from '../services/chat';
 import { EMERGENCY, NO_DIAGNOSIS, NOT_SURE, NOTES } from '../data/notes';
+import { clearHttpCache } from '../services/http';
 import sydney from './fixtures/air-sydney.json';
 
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
@@ -57,6 +58,8 @@ describe('answers', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => sydney }) as Response));
     expect(await reply('Is it safe to run?')).toContain('Right now in Sydney');
     vi.stubGlobal('navigator', { onLine: false });
+    expect(await reply('Is it safe to run?')).toContain('Right now in Sydney'); // the answer from a minute ago is reused
+    clearHttpCache();
     const off = await reply('Is it safe to run?');
     expect(off).toMatch(/offline/);
     expect(off).toMatch(/general tip/);
