@@ -47,7 +47,7 @@ export function hazardsFor(air: AirData): Hazard[] {
   const out: Hazard[] = [];
   const over = (v: number | null, limit: number) => v != null && v > limit;
   if (over(c.pm2_5, WHO.pm2_5.day)) out.push({ title: 'Fine particles (PM2.5)',
-    description: `${r1(c.pm2_5!)} µg/m³ right now, ${r1(c.pm2_5! / WHO.pm2_5.day)}× the WHO 24-hour guideline of ${WHO.pm2_5.day} µg/m³. These tiny particles can reach deep into the lungs.` });
+    description: `${r1(c.pm2_5!)} µg/m³ right now, ${(c.pm2_5! / WHO.pm2_5.day).toFixed(1)}× the WHO 24-hour guideline of ${WHO.pm2_5.day} µg/m³. These tiny particles can reach deep into the lungs.` });
   if (over(c.pm10, WHO.pm10.day)) out.push({ title: 'Dust and coarse particles (PM10)',
     description: `${r1(c.pm10!)} µg/m³, above the WHO 24-hour guideline of ${WHO.pm10.day} µg/m³. Often from dust, construction or traffic.` });
   if (over(c.ozone, WHO.ozone.eightHour)) out.push({ title: 'Ozone',
@@ -164,7 +164,7 @@ export function buildCitySnapshot(cityName: string, air: AirData): CityHealthSna
   ];
 
   const risks: { score: number; text: string }[] = [];
-  if (pm > WHO.pm2_5.day) risks.push({ score: pm / WHO.pm2_5.day, text: `Fine particles averaged ${r1(pm)} µg/m³, ${r1(pm / WHO.pm2_5.day)}× the WHO 24-hour guideline of ${WHO.pm2_5.day} µg/m³.` });
+  if (pm > WHO.pm2_5.day) risks.push({ score: pm / WHO.pm2_5.day, text: `Fine particles averaged ${r1(pm)} µg/m³, ${(pm / WHO.pm2_5.day).toFixed(1)}× the WHO 24-hour guideline of ${WHO.pm2_5.day} µg/m³.` });
   if (badDays > 0) risks.push({ score: 1 + badDays / n * 3, text: `${badDays} of the last ${n} days averaged above AQI 100 (unhealthy for sensitive groups or worse).` });
   if (o3Max > WHO.ozone.eightHour) risks.push({ score: o3Max / WHO.ozone.eightHour, text: `Ozone peaked at ${Math.round(o3Max)} µg/m³, above the WHO 8-hour guideline of ${WHO.ozone.eightHour} µg/m³, mostly on sunny afternoons.` });
   if (no2 > WHO.nitrogen_dioxide.day) risks.push({ score: no2 / WHO.nitrogen_dioxide.day, text: `Traffic fumes (NO₂) averaged ${r1(no2)} µg/m³, above the WHO 24-hour guideline of ${WHO.nitrogen_dioxide.day} µg/m³.` });
