@@ -12,6 +12,7 @@ import { band, category } from './aqi';
 import { fetchAir, NetworkError } from './airData';
 import { next24, SOURCE_NOTE } from './airReport';
 import { buildIndex, search } from './retrieval';
+import { timeAgo } from './http';
 import { cosine, embed } from './textModel';
 
 export const NOTE_THRESHOLD = 0.3; // MiniLM cosine, chosen on validation (scripts/eval_chat.ts)
@@ -80,6 +81,10 @@ async function whereFor(message: string) {
   return { name: g.foundLocationName, lat: g.lat, lng: g.lng };
 }
 
+/** Said when the answer is an older saved copy because the live service could not be reached. */
+const savedNote = (air: { stale: boolean; fetchedAt: number }) =>
+  air.stale ? ` This is the last saved reading, from ${timeAgo(air.fetchedAt)}, because the live service could not be reached.` : '';
+
 const offlineReply = (e: unknown) =>
   `${e instanceof NetworkError ? e.message : 'I could not find that place. Try a city name, like "air quality in Mumbai".'} Meanwhile, a general tip: ${TIPS[new Date().getDate() % TIPS.length]}`;
 
@@ -91,7 +96,7 @@ async function liveReply(message: string): Promise<string> {
     const b = band(aqi);
     const { best } = next24(air);
     const later = best.time && best.aqi < aqi ? ` It should be cleaner around ${best.time} (AQI ${best.aqi}).` : '';
-    return `Right now in ${place.name} the US AQI is ${aqi} (${b.name}). ${b.meaning} ${b.advice}${later} ${SOURCE_NOTE}`;
+    return `Right now in ${place.name} the US AQI is ${aqi} (${b.name}). ${b.meaning} ${b.advice}${later}${savedNote(air)} ${SOURCE_NOTE}`;
   } catch (e) {
     return offlineReply(e);
   }
@@ -102,7 +107,7 @@ async function forecastReply(message: string): Promise<string> {
     const place = await whereFor(message);
     const air = await fetchAir(place.lat, place.lng);
     const { best, worst } = next24(air);
-    return `For ${place.name} over the next 24 hours, the cleanest air looks like around ${best.time} (AQI ${best.aqi}, ${category(best.aqi)}) and the worst around ${worst.time} (AQI ${worst.aqi}, ${category(worst.aqi)}). Plan outdoor exercise for the cleaner hours. ${SOURCE_NOTE}`;
+    return `For ${place.name} over the next 24 hours, the cleanest air looks like around ${best.time} (AQI ${best.aqi}, ${category(best.aqi)}) and the worst around ${worst.time} (AQI ${worst.aqi}, ${category(worst.aqi)}). Plan outdoor exercise for the cleaner hours.${savedNote(air)} ${SOURCE_NOTE}`;
   } catch (e) {
     return offlineReply(e);
   }
