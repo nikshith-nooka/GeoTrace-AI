@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import type { Facility, LocationAnalysisResult } from '../types';
 import { nearbyFacilities, NetworkError } from '../services/geoService';
 import { WHO } from '../services/aqi';
+import { timesGuideline } from '../services/explore';
 import { alertFor, formatDistance, formatHour, localiseTimes, useProfile } from '../services/profile';
-import { savePlace } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, ErrorState, HourBars, Skeleton, Source, tint } from './ui';
-import { BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
+import { findSaved, removePlace, savePlace, useSession } from '../services/accounts';
+import { AlertBanner, Advice, AqiBadge, ErrorState, HourBars, Skeleton, Source, StaleNote, tint } from './ui';
+import { BookmarkFilledIcon, BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
 import { useToast } from './Toast';
 
 const GUIDE: Record<string, number> = { 'PM2.5': WHO.pm2_5.day, PM10: WHO.pm10.day, 'O₃': WHO.ozone.eightHour, 'NO₂': WHO.nitrogen_dioxide.day, 'SO₂': WHO.sulphur_dioxide.day };
@@ -17,10 +18,11 @@ interface Props {
   coords: { lat: number; lng: number };
   onFacilitiesFound: (facilities: Facility[]) => void;
   titleId?: string;
+  onRetry?: () => void;
 }
 
 /** The report for one point: live AQI, what it means for you, the next 24 hours, pollutants, and nearby places. */
-export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFound, titleId }) => {
+export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFound, titleId, onRetry }) => {
   const profile = useProfile();
   const toast = useToast();
   // Places load on their own, so a busy places server never holds up the air report.
@@ -29,6 +31,13 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
   const [placesError, setPlacesError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [imgOk, setImgOk] = useState(true);
+  const session = useSession();
+  const [savedId, setSavedId] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    findSaved(coords).then(s => live && setSavedId(s?.id ?? null)).catch(() => {});
+    return () => { live = false; };
+  }, [coords.lat, coords.lng, session]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setFacilities(result.facilities); setPlacesState(result.facilitiesPending ? 'loading' : 'idle'); setImgOk(true); }, [result]);
   useEffect(() => {
@@ -47,8 +56,11 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
   const best = hours.reduce<{ time: string; aqi: number } | null>((b, h) => (!b || h.aqi < b.aqi ? h : b), null);
 
   const save = async () => {
-    try { await savePlace({ name: result.locationName, lat: coords.lat, lng: coords.lng }); toast(`Saved ${result.locationName}.`); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not save this place.', 'error'); }
+    try {
+      if (savedId != null) { await removePlace(savedId); setSavedId(null); toast(`Removed ${result.locationName} from saved places.`); return; }
+      setSavedId((await savePlace({ name: result.locationName, lat: coords.lat, lng: coords.lng })).id);
+      toast(`Saved ${result.locationName}.`);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not save this place.', 'error'); }
   };
 
   return (
@@ -63,12 +75,13 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={save} className="btn btn-secondary btn-sm"><BookmarkIcon className="w-4 h-4" />Save place</button>
+          <button onClick={save} aria-pressed={savedId != null} className="btn btn-secondary btn-sm">{savedId != null ? <><BookmarkFilledIcon className="w-4 h-4 text-brand" />Saved</> : <><BookmarkIcon className="w-4 h-4" />Save place</>}</button>
           <Link to={`/data?lat=${coords.lat.toFixed(4)}&lng=${coords.lng.toFixed(4)}&name=${encodeURIComponent(result.locationName)}`} className="btn btn-secondary btn-sm"><ChartIcon className="w-4 h-4" />30-day history</Link>
         </div>
       </div>
 
       <div className="p-5 space-y-7">
+        <StaleNote at={result.fetchedAt} stale={result.stale} onRetry={onRetry} />
         <AlertBanner alert={alert} profile={profile} />
         <section aria-labelledby="r-you"><h3 id="r-you" className="h-section mb-2">For you</h3><Advice aqi={result.aqi} profile={profile} /></section>
 
@@ -84,7 +97,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
             <thead><tr><th>Pollutant</th><th>µg/m³</th><th>WHO guideline</th></tr></thead>
             <tbody>{result.pollutants.map(p => {
               const g = GUIDE[p.name], over = g != null && p.value > g;
-              return <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${(p.value / g).toFixed(1)}× ${g}` : `below ${g}`}</td></tr>;
+              return <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${timesGuideline(p.value / g)} ${g}` : `below ${g}`}</td></tr>;
             })}</tbody>
           </table>
         </section>
