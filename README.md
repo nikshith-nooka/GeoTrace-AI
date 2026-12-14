@@ -28,7 +28,7 @@ The look, layout and colours are the same as the original app. Wording was chang
 
 When a live service cannot be reached, the app says so in plain words ("You seem to be offline. Live air data needs an internet connection...") instead of failing silently. Reports opened in the last hour are cached on the device and still show.
 
-Outside requests the app makes: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de` and `overpass.kumi.systems` (both asked at once, first answer used), `server.arcgisonline.com`, and the home page background video from `media.istockphoto.com`, as in the original (see Limitations).
+Outside requests the app makes: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de` and `overpass.kumi.systems` (both asked at once, first answer used), and `server.arcgisonline.com`.
 
 ## Architecture
 
@@ -98,7 +98,7 @@ Routing (safety, live questions, place names, forecasts): 20/20 written cases. A
 | Location report (tap or search) | about 1 s; up to 5 s when the public places service is busy |
 | City snapshot (30 days of hourly data) | 0.3 s |
 
-Outside requests seen: only the services listed above (Open-Meteo, Nominatim, Overpass, Esri) plus the iStock video. The original build also loaded the Tailwind CDN, Google Fonts, unpkg and Unsplash, and logged "An API Key must be set when running in a browser" on every screen that used the cloud model; its location report, search, photo check and chat produced nothing without a key. Remaining console messages in the new build: a 502 from the busy public Overpass server (the report then says the places service is busy) and WebGL performance warnings from the software renderer used in the headless test.
+Outside requests seen: only the services listed above (Open-Meteo, Nominatim, Overpass, Esri). The original build also loaded the Tailwind CDN, Google Fonts, unpkg and Unsplash, and logged "An API Key must be set when running in a browser" on every screen that used the cloud model; its location report, search, photo check and chat produced nothing without a key. Remaining console messages in the new build: a 502 from the busy public Overpass server (the report then says the places service is busy) and WebGL performance warnings from the software renderer used in the headless test.
 
 ## Data sources and licences
 
@@ -116,6 +116,7 @@ Outside requests seen: only the services listed above (Open-Meteo, Nominatim, Ov
 | all-MiniLM-L6-v2 (sentence-transformers), ONNX export by Xenova | Chat note matching | Apache-2.0 |
 | three-globe example textures (Blue Marble, night sky) | Globe texture and background, now bundled | MIT (three-globe); Blue Marble imagery by NASA |
 | Unsplash photos on the dashboard and about page, now bundled | Decoration | Unsplash License |
+| [Temelin.ogv](https://commons.wikimedia.org/wiki/File:Temelin.ogv) by Rkocman, Wikimedia Commons (480p and 360p copies bundled) | Home page background video | CC BY-SA 4.0 |
 
 Versions and checksums: [DATASET.md](DATASET.md) and [ml/data_manifest.json](ml/data_manifest.json).
 
@@ -126,7 +127,6 @@ Versions and checksums: [DATASET.md](DATASET.md) and [ml/data_manifest.json](ml/
 - **The photo check is an estimate.** See [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md). Pollution is not always visible, and fog, cloud and sunsets can look like haze.
 - **Public services can be slow or busy.** The free Overpass servers that list nearby hospitals, clinics and parks were overloaded during every browser test on 14 December 2026 (502 errors, or no answer within 5 seconds), so no places list appeared in those runs; the report then says the places service is busy. The rest of the report does not depend on it. A self-hosted Overpass server, or a paid one, would fix this.
 - **Open-Meteo's free API is for non-commercial use.** A commercial launch needs an Open-Meteo plan, or a self-hosted copy of their open-source server.
-- **The home page video** is an iStock preview clip loaded from iStock's servers, as in the original. It carries a Getty Images watermark and is not licensed for redistribution, so it was not bundled. Replace it with a licensed clip before a public launch.
 - **Data stays on one device.** Login, cached reports and photo feedback live in this browser only.
 
 ## Bugs fixed
