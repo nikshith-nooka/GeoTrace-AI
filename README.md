@@ -1,71 +1,109 @@
 # GeoTrace AI
 
-Live air quality on a 3D globe. Tap anywhere on Earth (or search a place) to see the current US AQI, the pollutants behind it, a 24-hour forecast, what to watch out for, and the nearest hospitals, clinics and parks. Tap one of ten city names for a 30-day air snapshot. The dashboard adds a photo haze check, an AQI forecast for the last place you looked at, healthy-route tips and a clean-air chat.
+Live air quality on a 3D globe, with guidance for the people you care about. Search or tap anywhere on Earth for the current US AQI, the pollutants behind it, the next 24 hours, what to watch out for and the nearest hospitals, clinics and parks. Save the places you care about, look back over 30 days, compare two places, check how hazy a sky photo looks and ask plain questions about clean air.
 
-There is no API key, no paid service, no account server and no app server. The app is a static site that runs in your browser. Live facts come from free public services that need no key; the photo check and the chat run on your device.
+Every number on screen comes from a named public source or is clearly labelled as an estimate. Health text is general guidance from the US EPA, never a diagnosis.
 
-## What each feature uses
+There is no API key, no paid service and no app server. The app is a static site that runs in your browser; accounts and saved places live in this browser.
 
-| Feature | Before | Now |
+## Screens
+
+| Screen | What it shows | Data behind it |
 |---|---|---|
-| **Location report** (tap the globe or search) | Cloud language model with web search, which wrote the AQI, pollutants, hazards and hospitals as text | Current AQI and pollutants from the **Open-Meteo Air Quality API** (Copernicus CAMS model data). Category and health message from the **US EPA AQI** tables. "Things to watch" lists each pollutant above its **WHO 2021** guideline, plus a warning if the forecast gets worse. Place name from **OpenStreetMap Nominatim**. Hospitals, clinics and parks from **OpenStreetMap via Overpass**. The picture is real **Esri World Imagery** of the spot. Same `{ analysis, imageUrl }` shape. |
-| **24-hour trend** in the report | Made up from the current AQI (x1.05, x0.95, ...) | The real hourly forecast for now, +6 h, +12 h, +18 h, +24 h |
-| **City snapshot** (tap a city name) | Cloud model wrote a score, 5 highlights and 3 risks | The last 30 days of hourly data from Open-Meteo: clean-air score (100 minus half the 30-day average AQI), 5 highlights (AQI now, 30-day average, good-air days, usual cleanest hour, average PM2.5) and the 3 most serious concerns (PM2.5, ozone and NO2 against WHO guidelines, unhealthy days, worst hour). Same shape. |
-| **Search** | Cloud model guessed coordinates | Built-in city list, typed coordinates ("28.61, 77.21"), then the **Open-Meteo Geocoding API**, then Nominatim for addresses and landmarks. Same shape. |
-| **Photo haze check** | Cloud vision model gave a "risk index", pollutant and advice | A frozen **DINOv2-small** image model and a small logistic-regression head trained here, run on your device. Returns a haze score from 0 to 100 that is always labelled as an estimate, what the photo shows ("No visible haze", "Some haze", "Visible haze") and advice that points to the live AQI. Same fields. You can say whether the photo looked clear or hazy; that is stored on your device and can be exported for retraining. |
-| **Clean-air chat** | Cloud chat model | Safety rules first (emergencies, no diagnoses), then live answers for a named place ("Is it safe to run in London?"), then 40 written notes matched with **MiniLM** sentence embeddings. Returns a string as before. |
-| **Dashboard forecast and greeting** | Fixed numbers and "Optimal" written into the page | The real 24-hour forecast, current category and cleanest hour for the last place you looked at (New Delhi by default) |
-| **Coloured dots on the globe** | 120 random dots in random colours | The current AQI of 50 world cities, in one request, cached for an hour |
-| **Login** | A switch in memory | The same switch, remembered on this device (no account, no password) |
+| **Welcome** | The original intro animation and home page (kept exactly as they were) | Bundled video and text |
+| **Sign in / create account** | Local account, or continue as a guest | Stored in this browser (IndexedDB), password hashed with PBKDF2-SHA256 |
+| **Setup** (optional, 4 steps) | Home place, who needs extra care (asthma or lung condition, heart condition, children, older adults, pregnancy, outdoor work or exercise), units (km or miles, 24 or 12-hour clock), alert level | Saved per account; used by the dashboard, every report, the map and the data page |
+| **Dashboard** | Your home place now: AQI, advice for your groups, an alert banner when the air reaches your level, the next 24 hours with the cleanest and worst hour, pollutants against WHO guidelines, your saved places with live AQI | Open-Meteo Air Quality (Copernicus CAMS), EPA AQI tables, WHO 2021 guidelines |
+| **Map** | Full-screen globe: live AQI of 50 cities, filter by category or region, layer switches, city labels, zoom and reset, day or night-lights imagery; tap or search to open a report in a side panel (bottom sheet on phones). A list view gives the same data without the 3D globe | Open-Meteo, Esri World Imagery, NASA Blue Marble and Black Marble textures, OpenStreetMap |
+| **Report** | AQI, advice, alert, 24 hours, pollutants, things to watch, nearby hospitals, clinics and parks with distances, a satellite picture | Open-Meteo, OpenStreetMap (Overpass, with Nominatim as the fallback), Esri |
+| **Search** | Suggestions while you type (saved, recent, built-in cities, then Open-Meteo), "use my location" (asked only when pressed), and the world right now: a chart and a table of 50 cities, worst first | Open-Meteo Geocoding and Air Quality |
+| **Saved** | Saved places with live AQI; open on the map, see history, set as home, remove; recently viewed places | This browser, plus Open-Meteo |
+| **Data** | The last 30 days for any place: summary, daily AQI trend with an optional second place, days in each category, the usual day (PM2.5 by hour), 30-day levels against WHO guidelines. Every chart has a table for screen readers | Open-Meteo 30-day hourly history |
+| **Photo check** | A haze score from a sky photo, always labelled an estimate, with a link to the live AQI | On-device DINOv2-small and a small trained head |
+| **Ask** | Plain answers about clean air and live answers for a place | On-device MiniLM over 40 written notes, live data from Open-Meteo, written safety rules |
+| **Profile and settings** | Account, home place, groups, theme (system, light, dark), globe imagery, units, alert level, download my data, delete my account, clear cached reports | This browser |
 
-The look, layout and colours are the same as the original app. Wording was changed to plain language, and a few bugs were fixed (listed at the end). The app has one (dark) theme, as before; it looks the same with the system set to light or dark.
+Light and dark themes follow the system unless you pick one. The layout works from 390 px phones (bottom tab bar, bottom sheet on the map) through tablets to wide screens (side rail).
+
+## How the numbers stay honest
+
+- Air values are Copernicus CAMS model data via Open-Meteo, named on every report together with the reading time. The app says it is a model on a 10 to 40 km grid, not a sensor next to you.
+- If the model returns exactly 0 for every main pollutant (this happened for London during testing), the report and dashboard say the data is probably missing, rather than showing it as perfectly clean air.
+- AQI categories, colours and health messages follow the US EPA AQI tables (EPA-454/B-24-002). With a sensitive group selected, the advice is one step more careful from Moderate up, as the EPA advises.
+- "Things to watch" and the pollutant tables compare against the WHO 2021 guidelines.
+- The photo haze score is always shown as an estimate from the photo only.
+- When a service is busy or you are offline, the screen says so and offers a retry. Nothing is filled in.
+
+## Accounts, privacy and storage
+
+- Accounts are local to this browser (server accounts are planned). Passwords are hashed with PBKDF2-SHA256 (210,000 iterations, random salt) and compared in constant time; signing in with an unknown email takes the same work as a wrong password.
+- Saved places, recent places and settings belong to the signed-in account (or the guest) and are never shown to another account in the same browser.
+- Your location is requested only when you press "use my location".
+- Profile has **Download my data** (JSON, without the password hash) and **Delete my account**.
+- Live requests send only the coordinates or the name of the place you look at.
+
+## The intro animation
+
+The intro splash and the welcome page are kept exactly as they were. These files are protected and must not change:
+
+| File | Role |
+|---|---|
+| `components/IntroSplash.tsx` | The splash animation |
+| `pages/HomePage.tsx` | The welcome page and its hero |
+| `components/Navbar.tsx` | The welcome page navigation |
+| `public/video/temelin.webm`, `temelin.mov`, `temelin.jpg` | Hero video and poster |
+
+`tests/intro.test.ts` checks the SHA-256 of each file, the 4,500 ms splash timing and hand-off in `App.tsx`, and the original fonts and global styles the intro relies on (scoped to `.intro-legacy` in `index.css`). Frames captured at 0, 1, 2, 3, 4.2 and 4.6 s before and after the redesign match in layout, text and timing.
 
 ## Which features need internet
 
 | Needs internet (free public services, no key) | Works offline |
 |---|---|
-| Location report, city snapshot, search, globe dots, dashboard forecast, live chat answers, satellite pictures and zoomed-in globe imagery | Photo haze check, chat notes, safety replies and tips, the globe itself (bundled texture), all pages and fonts |
+| Reports, the dashboard, the map's live dots, search suggestions, the data page, live chat answers, satellite tiles | Photo check, chat notes and safety replies, the globe texture, every screen, your account, saved places and settings |
 
-When a live service cannot be reached, the app says so in plain words ("You seem to be offline. Live air data needs an internet connection...") instead of failing silently. Reports opened in the last hour are cached on the device and still show.
+Reports opened in the last hour and nearby places from the last week are cached in the browser, so repeat visits are fast and the free services are asked less often.
 
-Outside requests the app makes: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de` and `overpass.kumi.systems` (both asked at once, first answer used), and `server.arcgisonline.com`.
+Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems` and `server.arcgisonline.com`.
+
+**Nearby places** try the cache, then the three Overpass servers in turn, a short pause, a second round, then a bounded Nominatim search. Nominatim calls are queued at most one per second and cached, as its usage policy asks.
 
 ## Architecture
 
-![Architecture: the React app in the browser calls geoService, the photo haze check and the clean-air chat. geoService fetches Open-Meteo and OpenStreetMap data and the report builder turns it into the report shapes. The haze check uses DINOv2-small with a trained head; the chat uses MiniLM. Feedback is stored in IndexedDB and exported to the offline ML pipeline, which downloads open photo data and ships the haze head.](docs/architecture.svg)
-
 | Path | Contents |
 |---|---|
-| `pages/`, `components/`, `App.tsx` | Screens (React 19, React Router, Tailwind, react-globe.gl, Recharts) |
-| `services/geoService.ts` | The five functions the screens call, same names and shapes as before |
-| `services/airData.ts` | Calls to Open-Meteo, Nominatim and Overpass; friendly network errors; Nominatim limited to 1 request per second and cached |
-| `services/airReport.ts`, `services/aqi.ts` | Report and snapshot builders; EPA AQI bands and WHO guideline levels |
-| `services/haze.ts` | Photo haze check (DINOv2 features + head) |
-| `services/chat.ts`, `data/notes.ts` | Chat routing, live answers, note retrieval; the 40 notes |
-| `services/feedback.ts` | Photo feedback in IndexedDB (Dexie), export |
+| `App.tsx` | Routes, theme, the protected splash hand-off, lazy loading of heavy screens |
+| `components/AppShell.tsx` | Side rail, phone tab bar, theme switch |
+| `components/ui.tsx`, `components/icons.tsx`, `components/Toast.tsx`, `index.css`, `tailwind.config.js` | The design system: colour and type tokens for light and dark, buttons, panels, fields, badges, skeletons, empty and error states, alerts, toasts, icons |
+| `components/PlaceSearch.tsx` | Search box with suggestions (keyboard and screen-reader friendly) |
+| `components/charts.tsx` | Recharts charts that read the theme colours, each with a hidden data table |
+| `pages/` | Screens |
+| `services/geoService.ts` | Report, city snapshot, search and caches |
+| `services/airData.ts` | Open-Meteo, Nominatim and Overpass calls, retries and fallbacks |
+| `services/airReport.ts`, `services/aqi.ts`, `services/explore.ts` | Report builders, EPA bands, WHO levels, chart data |
+| `services/accounts.ts`, `services/profile.ts`, `services/db.ts` | Local accounts, saved and recent places, the profile and its guidance, IndexedDB tables |
+| `services/haze.ts`, `services/chat.ts`, `data/notes.ts` | Photo check and chat |
 | `public/models/` | DINOv2-small and MiniLM (int8 ONNX), `haze-head.json` |
-| `ml/`, `scripts/` | Offline pipeline: download with checksums, prepare and split, extract features, train and test, chat checks |
+| `ml/`, `scripts/` | Offline training pipeline |
+
+Main bundle: 464 kB (150 kB gzip). The globe (1,845 kB), charts (433 kB) and the on-device models load only on the screens that use them.
 
 ## Run it
 
-Requirements: Node 20+.
+Requirements: Node 20 or newer.
 
 ```bash
 npm install
 npm run dev            # http://localhost:3000
-```
-
-```bash
-npm test               # Vitest: AQI rules, live-data layer, reports, chat, photo check, feedback, the five functions
+npm test               # Vitest
 npm run lint           # TypeScript check
 npm run build          # static site in dist/
 ```
 
-The models the app needs (about 46 MB) are in the repository. Retraining needs Python 3.12 and about 1.4 GB of raw photos; see [DATASET.md](DATASET.md).
+CI (`.github/workflows/ci.yml`) runs `npm ci`, the type check, the tests, the build and `npm audit --omit=dev --audit-level=high` on every push to `main` or `dev` and on pull requests.
 
 ## Results
 
-All numbers below were measured on 14 December 2026 on an Apple Silicon Mac. Reports: [ml/reports/](ml/reports/).
+Measured on 14 December 2026 on an Apple Silicon Mac. Reports: [ml/reports/](ml/reports/).
 
 **Photo haze check** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)). Settings chosen on val, test split scored once:
 
@@ -86,67 +124,35 @@ On SAPID it calls 41% of Good-air photos, 67% of Moderate and 100% of Unhealthy 
 
 Routing (safety, live questions, place names, forecasts): 20/20 written cases. A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
 
-**Checks:** 42 Vitest tests in 7 files pass (`npm test`), `tsc --noEmit` is clean, `npm run build` succeeds.
+**Checks:** 85 Vitest tests in 11 files pass, `tsc --noEmit` is clean, `npm run build` succeeds, `npm audit --omit=dev` finds 0 vulnerabilities.
 
-**In the browser** (production build, headless Chrome, 1440 px and 390 px wide, light and dark system theme; every screen walked):
-
-| Step | Time |
-|---|---|
-| Photo check, first photo (loads the 23 MB image model) | 2.0 to 2.7 s |
-| Chat, live answer ("Is it safe to run?") | 0.2 to 0.5 s |
-| Chat, first note answer (loads the 23 MB text model) | 2.1 to 2.4 s |
-| Location report (tap or search) | about 1 s; up to 5 s when the public places service is busy |
-| City snapshot (30 days of hourly data) | 0.3 s |
-
-Outside requests seen: only the services listed above (Open-Meteo, Nominatim, Overpass, Esri). The original build also loaded the Tailwind CDN, Google Fonts, unpkg and Unsplash, and logged "An API Key must be set when running in a browser" on every screen that used the cloud model; its location report, search, photo check and chat produced nothing without a key. Remaining console messages in the new build: a 502 from the busy public Overpass server (the report then says the places service is busy) and WebGL performance warnings from the software renderer used in the headless test.
+**In the browser** (production and development builds, Chrome, at 1440, 768 and 390 px, light and dark): every screen was walked with a real account, setup, saved places, a two-place comparison, a photo check and a chat question. The only console errors were 502 responses from the public Overpass servers, which were down during testing; reports then listed places from the Nominatim fallback.
 
 ## Data sources and licences
 
-| Source | Used for | Licence |
+| Source | Used for | Licence and terms |
 |---|---|---|
-| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api), data from the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) | Current AQI, pollutants, hourly forecast, 30-day history | Data CC BY 4.0 (Open-Meteo; contains modified Copernicus information). The free API is for non-commercial use, up to 10,000 calls a day. |
-| [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api) (GeoNames) | Place search | CC BY 4.0 |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) via [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) and [Overpass](https://overpass-api.de/) | Place names, address search, hospitals, clinics, parks | ODbL, © OpenStreetMap contributors. Nominatim policy: at most 1 request per second, cache results, no bulk use. |
-| [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Zoomed-in globe tiles (as before) and the report picture | Esri terms of use; attribution "Esri, Maxar, Earthstar Geographics" shown on the globe |
-| US EPA, Technical Assistance Document for the AQI (EPA-454/B-24-002, May 2024) | AQI categories, health messages | US government work |
+| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api), data from the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) | Current AQI, pollutants, forecast, 30-day history | Data CC BY 4.0 (contains modified Copernicus information). **The free API is for non-commercial use only** (up to 10,000 calls a day). A commercial launch needs an Open-Meteo plan or a self-hosted server. |
+| [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api) (GeoNames) | Search suggestions | CC BY 4.0, same non-commercial terms |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) via [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) and [Overpass](https://overpass-api.de/) | Place names, address search, hospitals, clinics, parks | ODbL, © OpenStreetMap contributors. Nominatim policy: at most 1 request per second, results cached, no bulk use, no autocomplete. |
+| [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Close-up globe tiles and the report picture | Esri terms of use; attribution shown on the map |
+| US EPA, [AQI basics](https://www.airnow.gov/aqi/aqi-basics/) and EPA-454/B-24-002 | AQI categories, colours, health messages | US government work |
 | WHO global air quality guidelines (2021) | Guideline levels | Cited |
-| [SAPID](https://data.mendeley.com/datasets/j654cspb6r/2) by Ruikuan Zhu, Mendeley Data, DOI 10.17632/j654cspb6r.2 | Photo haze check training and test | CC BY 4.0 |
-| Wikimedia Commons photos from the smog, haze and blue-sky categories | Photo haze check training and test | Per photo: CC BY, CC BY-SA, CC0 or public domain, listed in [ml/data_manifest.json](ml/data_manifest.json) |
-| DINOv2-small (Meta), ONNX export by onnx-community | Image features | Apache-2.0 |
-| all-MiniLM-L6-v2 (sentence-transformers), ONNX export by Xenova | Chat note matching | Apache-2.0 |
-| three-globe example textures (Blue Marble, night sky) | Globe texture and background, now bundled | MIT (three-globe); Blue Marble imagery by NASA |
-| Unsplash photos on the dashboard and about page, now bundled | Decoration | Unsplash License |
-| [Temelin.ogv](https://commons.wikimedia.org/wiki/File:Temelin.ogv) by Rkocman, Wikimedia Commons (480p and 360p copies bundled) | Home page background video | CC BY-SA 4.0 |
-
-Versions and checksums: [DATASET.md](DATASET.md) and [ml/data_manifest.json](ml/data_manifest.json).
+| three-globe example textures (Blue Marble, Black Marble night lights, night sky) | Globe textures | MIT (three-globe); imagery by NASA |
+| [SAPID](https://data.mendeley.com/datasets/j654cspb6r/2), Mendeley Data, DOI 10.17632/j654cspb6r.2 | Photo check training and test | CC BY 4.0 |
+| Wikimedia Commons smog, haze and blue-sky photos | Photo check training and test | Per photo (CC BY, CC BY-SA, CC0, public domain), listed in [ml/data_manifest.json](ml/data_manifest.json) |
+| DINOv2-small (Meta), all-MiniLM-L6-v2 (sentence-transformers), ONNX exports | Image features, chat matching | Apache-2.0 |
+| [Temelin.ogv](https://commons.wikimedia.org/wiki/File:Temelin.ogv) by Rkocman, Wikimedia Commons | Welcome page video | CC BY-SA 4.0 |
+| Bricolage Grotesque, Atkinson Hyperlegible Next, Plus Jakarta Sans, Space Grotesk (Fontsource) | Type | SIL Open Font License |
 
 ## Limitations
 
-- **Live values come from a model, not a sensor next to you.** Copernicus CAMS runs on a grid roughly 10 to 40 km wide. A busy road, a fire or a valley can be worse than shown, and the numbers can differ from your local government station. The app always names the source.
-- **Narrower than a cloud language model.** The location report and city snapshot are built from fixed rules and only cover what the data contains (pollutants, forecast, nearby places). The old cloud model could also mention local news, industry or traffic patterns found by web search (and could also make numbers up). The chat knows 40 notes and live data for one place per message, keeps no conversation context, and cannot discuss other topics.
-- **The photo check is an estimate.** See [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md). Pollution is not always visible, and fog, cloud and sunsets can look like haze.
-- **Public services can be slow or busy.** The free Overpass servers that list nearby hospitals, clinics and parks were overloaded during every browser test on 14 December 2026 (502 errors, or no answer within 5 seconds), so no places list appeared in those runs; the report then says the places service is busy. The rest of the report does not depend on it. A self-hosted Overpass server, or a paid one, would fix this.
-- **Open-Meteo's free API is for non-commercial use.** A commercial launch needs an Open-Meteo plan, or a self-hosted copy of their open-source server.
-- **Data stays on one device.** Login, cached reports and photo feedback live in this browser only.
-
-## Bugs fixed
-
-Only clear bugs were fixed; the layout was not changed.
-
-1. **The location report never opened.** The globe saved the result as `{ analysis }` but the report read `.result`, so it showed nothing. It now saves `{ result, imageUrl }`.
-2. **Search errors were never shown.** The message was set but not rendered; it now appears under the search box.
-3. **The 24-hour trend was made up** from the current AQI times fixed multipliers. It is now the real forecast.
-4. **Dashboard numbers were fixed in the page** (forecast values, "Optimal", the advisory). They now come from live data for the last place you looked at.
-5. **Globe dots were random** positions and colours. They are now real cities coloured by their current AQI.
-6. **The report cache never expired.** It now keeps a report for one hour.
-7. **The navbar Contact link opened a blank page** (a `#contact` link under the hash router). It now scrolls to the contact section.
-8. **The dashboard jumped down to the chat when it opened.** It now only scrolls the chat box, and only after a message.
-9. **Signing in was forgotten on reload.** It is now remembered on this device.
-10. **Photo check and chat errors were swallowed.** They now show a plain message.
-11. **Picking the same photo twice did nothing.** The file input is now reset after each pick.
-12. **`/index.css` returned 404** on every page load. Styles are now built with the app.
-13. **An empty hazards list showed an empty box.** It now says nothing is above the WHO guidelines.
-14. **The map tab showed a loading spinner that never stopped.** It is now an "Open the Globe" button.
+- **Model data, not a sensor next to you.** A busy road, a fire or a valley can be worse than shown.
+- **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
+- **Accounts are local.** Clearing the browser removes them; there is no sync between devices yet.
+- **The photo check is an estimate** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)); fog, cloud and sunsets can look like haze.
+- **The chat** knows 40 notes and live data for one place per message ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)).
+- **The intro splash plays for 4.5 seconds** on the welcome page, as in the original design.
 
 ## Team Zencoders
 
