@@ -1,0 +1,150 @@
+import React from 'react';
+import { aqiColor, category, level, shortName } from '../services/aqi';
+import { formatHour, HEALTH_NOTE, personalAdvice, type Profile } from '../services/profile';
+import { AlertIcon, RefreshIcon } from './icons';
+
+// Shared pieces of the design system. Colours come from the tokens in index.css; AQI colours are the EPA ones.
+
+export const tint = (aqi: number) => `rgb(var(--tint-${level(aqi)}))`;
+
+/** EPA colour swatch plus the category name: colour is never the only signal. */
+export const AqiBadge: React.FC<{ aqi: number; short?: boolean; className?: string }> = ({ aqi, short, className = '' }) => (
+  <span className={`inline-flex items-center gap-2 ${className}`}>
+    <span className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-ink/25" style={{ background: aqiColor(aqi) }} aria-hidden="true" />
+    <span>{short ? shortName(category(aqi)) : category(aqi)}</span>
+  </span>
+);
+
+export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => <div className={`skeleton ${className}`} aria-hidden="true" />;
+
+export const Spinner: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <span className={`inline-block rounded-full border-2 border-current border-t-transparent animate-spin ${className}`} aria-hidden="true" />
+);
+
+export const PageHeader: React.FC<{ title: string; sub?: React.ReactNode; actions?: React.ReactNode }> = ({ title, sub, actions }) => (
+  <header className="flex flex-wrap items-end justify-between gap-4 mb-6 md:mb-8">
+    <div className="min-w-0 max-w-2xl">
+      <h1 className="h-page">{title}</h1>
+      {sub && <p className="mt-2 text-muted text-[17px]">{sub}</p>}
+    </div>
+    {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+  </header>
+);
+
+export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; body?: React.ReactNode; action?: React.ReactNode }> = ({ icon, title, body, action }) => (
+  <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-line p-6">
+    {icon && <span className="text-muted">{icon}</span>}
+    <p className="h-section">{title}</p>
+    {body && <p className="text-muted max-w-prose">{body}</p>}
+    {action}
+  </div>
+);
+
+export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => (
+  <div role="alert" className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-card border border-danger/40 bg-danger/5 p-4">
+    <AlertIcon className="w-5 h-5 text-danger shrink-0" />
+    <p className="flex-1 text-ink">{message}</p>
+    {onRetry && <button onClick={onRetry} className="btn btn-secondary btn-sm"><RefreshIcon className="w-4 h-4" />Try again</button>}
+  </div>
+);
+
+/** A radio group drawn as buttons. Keyboard: Tab into the group, arrows move, as native radios do. */
+export function Segmented<T extends string | number>({ label, value, options, onChange, name }: {
+  label: string; name: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="label">{label}</legend>
+      <div className="inline-flex flex-wrap rounded-xl bg-sunken p-1 gap-1">
+        {options.map(o => (
+          <label key={String(o.value)} className={`relative cursor-pointer rounded-lg px-3.5 h-9 inline-flex items-center text-sm font-semibold transition-colors ${value === o.value ? 'bg-surface text-ink shadow-lift' : 'text-muted hover:text-ink'}`}>
+            <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The alert banner when the air reaches the person's alert level now or later today. */
+export const AlertBanner: React.FC<{ alert: { when: 'now' | 'later'; aqi: number; time: string } | null; profile: Profile }> = ({ alert, profile }) => {
+  if (!alert) return null;
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-card p-4 border border-ink/15" style={{ background: tint(alert.aqi) }}>
+      <AlertIcon className="w-5 h-5 mt-0.5 shrink-0" />
+      <p>
+        <strong className="font-semibold">{alert.when === 'now' ? 'At your alert level now.' : `Forecast to reach your alert level around ${formatHour(alert.time, profile.clock)}.`}</strong>{' '}
+        AQI {alert.aqi} ({category(alert.aqi)}). Your alert is set at AQI {profile.alertAt}; change it in Settings.
+      </p>
+    </div>
+  );
+};
+
+/** What the air means for this person: EPA guidance for everyone or for their sensitive groups. */
+export const Advice: React.FC<{ aqi: number; profile: Profile }> = ({ aqi, profile }) => {
+  const a = personalAdvice(aqi, profile.sensitivities);
+  return (
+    <div className="space-y-2">
+      <p className="text-[17px] leading-relaxed">{a.headline}</p>
+      {a.notes.length > 0 && <ul className="space-y-1.5 text-[15px] list-disc pl-5 marker:text-muted">{a.notes.map(n => <li key={n}>{n}</li>)}</ul>}
+      <p className="text-sm text-muted">{profile.sensitivities.length ? 'Based on the groups you chose in Settings. ' : ''}{HEALTH_NOTE}</p>
+    </div>
+  );
+};
+
+/** Hour-by-hour AQI as bars in the EPA colours, with the values available to screen readers as a list. */
+export const HourBars: React.FC<{ hours: { time: string; aqi: number }[]; clock: Profile['clock']; label: string }> = ({ hours, clock, label }) => {
+  if (!hours.length) return <p className="text-muted">No forecast hours came back for this place.</p>;
+  const top = Math.max(150, ...hours.map(h => h.aqi));
+  const every = hours.length > 12 ? 6 : 3;
+  return (
+    <figure>
+      <figcaption className="sr-only">{label}</figcaption>
+      <ol className="flex items-end gap-[3px] h-32" aria-label={label}>
+        {hours.map((h, i) => (
+          <li key={h.time + i} className="flex-1 h-full flex flex-col justify-end group relative">
+            <span className="sr-only">{formatHour(h.time, clock)}: AQI {h.aqi}, {category(h.aqi)}</span>
+            <span className="bar-rise block rounded-t-[3px] ring-1 ring-inset ring-ink/15" style={{ height: `${Math.max(4, (h.aqi / top) * 100)}%`, background: aqiColor(h.aqi), animationDelay: `${i * 14}ms` }} aria-hidden="true" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink text-canvas text-xs px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity tabular">{formatHour(h.time, clock)} · {h.aqi}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="relative h-5 mt-1.5 text-xs text-muted tabular" aria-hidden="true">
+        {hours.map((h, i) => i % every === 0 && (
+          <span key={h.time + i} className="absolute top-0 whitespace-nowrap" style={{ left: `${(i / hours.length) * 100}%` }}>{i === 0 ? 'Now' : formatHour(h.time, clock)}</span>
+        ))}
+      </div>
+    </figure>
+  );
+};
+
+/** The six EPA categories as a key. With onToggle it filters (pressed = shown). */
+export const AqiLegend: React.FC<{ hidden?: number[]; onToggle?: (level: number) => void; counts?: number[] }> = ({ hidden = [], onToggle, counts }) => {
+  const items = [25, 75, 125, 175, 250, 350];
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label="AQI categories">
+      {items.map((a, lvl) => {
+        const shown = !hidden.includes(lvl);
+        const body = <><span className="w-2.5 h-2.5 rounded-full ring-1 ring-ink/25" style={{ background: aqiColor(a), opacity: shown ? 1 : 0.35 }} aria-hidden="true" />{shortName(category(a))}{counts && <span className="text-muted tabular">{counts[lvl]}</span>}</>;
+        return (
+          <li key={lvl}>
+            {onToggle
+              ? <button type="button" aria-pressed={shown} onClick={() => onToggle(lvl)} className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-sm transition-colors ${shown ? 'border-line bg-surface text-ink' : 'border-dashed border-line text-muted line-through'}`}>{body}</button>
+              : <span className="inline-flex items-center gap-1.5 h-8 px-2.5 text-sm">{body}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+/** Source credit, worded as a sentence. */
+export const Source: React.FC<{ updated?: string; clock?: Profile['clock']; gap?: boolean }> = ({ updated, clock = '24h', gap }) => (
+  <>
+  {gap && <p className="text-sm font-semibold text-danger mb-1">The model returned 0 for every pollutant at this hour. That usually means its data is missing, not that the air is perfectly clean, so treat these numbers with caution.</p>}
+  <p className="text-sm text-muted">
+    {updated ? `Updated ${formatHour(updated.slice(11, 16), clock)} local time. ` : ''}Data from the Copernicus Atmosphere Monitoring Service model (about 10 to 40 km grid) via Open-Meteo. It is a model estimate, not a sensor next to you.
+  </p>
+  </>
+);
