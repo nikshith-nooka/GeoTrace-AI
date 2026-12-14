@@ -1,24 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { currentAqiMany, fetchAir, type AirData } from '../services/airData';
+import { fetchAir, type AirData, type Freshness } from '../services/airData';
 import { forecastSeries, hazardsFor, modelGap, next24 } from '../services/airReport';
-import { currentPollutants } from '../services/explore';
+import { currentPollutants, timesGuideline } from '../services/explore';
 import { NetworkError } from '../services/geoService';
 import { alertFor, formatHour, localiseTimes, saveProfile, useProfile } from '../services/profile';
-import { listPlaces, useSession, type SavedPlace } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HourBars, PageHeader, Skeleton, Source, tint } from '../components/ui';
+import { useSession } from '../services/accounts';
+import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HourBars, PageHeader, Skeleton, Source, StaleNote, tint } from '../components/ui';
+import { Briefing } from '../components/Briefing';
 import { PlaceSearch } from '../components/PlaceSearch';
-import { BookmarkIcon, CameraIcon, ChatIcon, GlobeIcon, PinIcon } from '../components/icons';
-
-const mapLink = (p: { lat: number; lng: number; name: string }) => `/map?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(4)}&name=${encodeURIComponent(p.name)}`;
+import { CameraIcon, ChatIcon, GlobeIcon, PinIcon } from '../components/icons';
 
 const DashboardPage: React.FC = () => {
   const profile = useProfile();
   const session = useSession();
   const home = profile.homeCity;
-  const [air, setAir] = useState<AirData | null>(null);
+  const [air, setAir] = useState<(AirData & Freshness) | null>(null);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState<(SavedPlace & { aqi: number | null })[] | null>(null);
 
   const load = useCallback(() => {
     if (!home) return;
@@ -26,16 +24,6 @@ const DashboardPage: React.FC = () => {
     fetchAir(home.lat, home.lng).then(setAir).catch(e => setError(e instanceof NetworkError ? e.message : 'Live air data is not available right now.'));
   }, [home]);
   useEffect(load, [load]);
-
-  useEffect(() => {
-    let live = true;
-    listPlaces('saved').then(async list => {
-      if (!list.length) return live && setSaved([]);
-      const aqis = await currentAqiMany(list).catch(() => list.map(() => null));
-      if (live) setSaved(list.map((p, i) => ({ ...p, aqi: aqis[i] == null ? null : Math.round(aqis[i]!) })));
-    });
-    return () => { live = false; };
-  }, [session]);
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -72,6 +60,7 @@ const DashboardPage: React.FC = () => {
               <Advice aqi={aqi} profile={profile} />
             </div>
             <div className="bg-surface p-6 sm:p-8 space-y-4">
+              <StaleNote at={air.fetchedAt} stale={air.stale} onRetry={load} />
               <AlertBanner alert={alertFor(aqi, hours, profile.alertAt)} profile={profile} />
               <h3 className="h-section">Next 24 hours</h3>
               <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${home.name}`} />
@@ -89,7 +78,7 @@ const DashboardPage: React.FC = () => {
                 <thead><tr><th>Pollutant</th><th>Level</th><th>vs WHO</th></tr></thead>
                 <tbody>{currentPollutants(air).map(p => (
                   <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value} <span className="text-muted text-sm">{p.unit}</span></td>
-                    <td className={p.ratio > 1 ? 'text-danger font-semibold' : 'text-muted'}>{p.ratio > 1 ? `${p.ratio.toFixed(1)}× guideline` : 'below guideline'}</td></tr>
+                    <td className={p.value > p.guideline ? 'text-danger font-semibold' : 'text-muted'}>{p.value > p.guideline ? `${timesGuideline(p.value / p.guideline)} guideline` : 'below guideline'}</td></tr>
                 ))}</tbody>
               </table>
               <p className="hint mt-3">WHO 2021 guidelines: 24-hour levels, 8-hour for ozone.</p>
@@ -103,19 +92,7 @@ const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      <section aria-labelledby="saved-h" className="mt-10">
-        <div className="flex items-center justify-between mb-3"><h2 id="saved-h" className="h-section">Saved places</h2>{!!saved?.length && <Link to="/saved" className="link text-[15px]">Manage</Link>}</div>
-        {saved === null && <Skeleton className="h-16" />}
-        {saved?.length === 0 && <EmptyState icon={<BookmarkIcon className="w-6 h-6" />} title="Nothing saved yet" body="Open a place on the map or in Search and choose Save place. Its live AQI then shows here." action={<Link to="/map" className="btn btn-secondary btn-sm"><GlobeIcon className="w-4 h-4" />Open the map</Link>} />}
-        {!!saved?.length && (
-          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{saved.slice(0, 6).map(p => (
-            <li key={p.id}><Link to={mapLink(p)} className="panel flex items-center justify-between gap-3 p-4 hover:bg-sunken transition-colors">
-              <span className="min-w-0"><span className="block font-semibold truncate">{p.name}</span>{p.aqi != null ? <AqiBadge aqi={p.aqi} short className="text-sm text-muted" /> : <span className="text-sm text-muted">No live value right now</span>}</span>
-              {p.aqi != null && <span className="font-display text-3xl font-semibold tabular">{p.aqi}</span>}
-            </Link></li>
-          ))}</ul>
-        )}
-      </section>
+      <Briefing />
 
       <section aria-label="Other tools" className="mt-10 grid sm:grid-cols-3 gap-3">
         {[{ to: '/map', icon: GlobeIcon, t: 'Explore the map', d: 'Tap anywhere on Earth for its air.' }, { to: '/photo', icon: CameraIcon, t: 'Check a photo', d: 'See how hazy the sky looks, on your device.' }, { to: '/ask', icon: ChatIcon, t: 'Ask a question', d: 'Is it safe to run? What is PM2.5?' }].map(x => (
