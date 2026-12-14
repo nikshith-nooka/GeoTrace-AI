@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cached, clearHttpCache, httpCacheStats, peek, prune, timeAgo } from '../services/http';
+import { cached, clearHttpCache, httpCacheStats, peek, persisted, prune, timeAgo } from '../services/http';
 
 const policy = { ttl: 1000, swr: 1000, maxStale: 10_000 };
-afterEach(() => { vi.useRealTimers(); clearHttpCache(); localStorage.clear(); });
+afterEach(async () => { vi.useRealTimers(); vi.unstubAllGlobals(); clearHttpCache(); await persisted(); localStorage.clear(); });
 
 describe('the shared request cache', () => {
   it('answers from the cache while fresh', async () => {
@@ -49,6 +49,34 @@ describe('the shared request cache', () => {
     expect(httpCacheStats().entries).toBe(0);
     expect(localStorage.getItem('geotrace_reports_v3')).toBeNull();
     expect(localStorage.getItem('geotrace_session')).not.toBeNull(); // not a cache: kept
+  });
+  it('keeps answers in IndexedDB, so they survive a reload', async () => {
+    await cached('g', policy, async () => ({ aqi: 57 }));
+    await persisted();
+    vi.resetModules(); // a fresh copy of the module, as after a page reload
+    const again = await import('../services/http');
+    const load = vi.fn(async () => ({ aqi: 99 }));
+    expect(await again.cached('g', policy, load)).toMatchObject({ data: { aqi: 57 }, fromCache: true });
+    expect(load).not.toHaveBeenCalled();
+    again.clearHttpCache();
+    await again.persisted();
+  });
+  it('moves answers an earlier version kept in localStorage', async () => {
+    const at = Date.now();
+    localStorage.setItem('geotrace_http:h', `${at} ${at + 60_000}\n{"v":1}`);
+    vi.resetModules();
+    const again = await import('../services/http');
+    expect(await again.cached('h', policy, async () => ({ v: 2 }))).toMatchObject({ data: { v: 1 }, fromCache: true });
+    expect(localStorage.getItem('geotrace_http:h')).toBeNull();
+    again.clearHttpCache();
+    await again.persisted();
+  });
+  it('marks every saved answer as old while offline, even a fresh one, and asks no server', async () => {
+    await cached('i', policy, async () => 'saved');
+    vi.stubGlobal('navigator', { onLine: false });
+    const load = vi.fn(async () => 'new');
+    expect(await cached('i', policy, load)).toMatchObject({ data: 'saved', stale: true, fromCache: true });
+    expect(load).not.toHaveBeenCalled();
   });
   it('says how old an answer is in plain words', () => {
     const now = 1_000_000_000;
