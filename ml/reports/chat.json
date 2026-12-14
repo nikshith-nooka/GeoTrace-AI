@@ -580,7 +580,7 @@
     "q": "what medicine should I take for a cough from smog",
     "expected": "diagnosis",
     "got": "diagnosis",
-    "place": "a cough from smog",
+    "place": null,
     "placeExpected": null
    },
    {
