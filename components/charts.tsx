@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { aqiColor, category, shortName } from '../services/aqi';
-import { CATEGORY_NAMES } from '../services/explore';
+import { CATEGORY_NAMES, timesGuideline } from '../services/explore';
 import { formatHour, type Profile } from '../services/profile';
 import { useProfile } from '../services/profile';
 
@@ -37,13 +37,13 @@ export const CategoryBars: React.FC<{ counts: number[]; unit: string; caption: s
   );
 };
 
-/** Daily mean AQI over the past days, with an optional second place to compare. Click a legend entry to hide it. */
+/** Daily mean AQI over the past days for one or more places. Click a legend entry to hide it. */
 export const DailyTrend: React.FC<{ series: { name: string; days: { date: string; aqi: number }[] }[] }> = ({ series }) => {
   const c = useColors();
   const [off, setOff] = React.useState<string[]>([]);
   const dates = [...new Set(series.flatMap(s => s.days.map(d => d.date)))].sort();
   const data = dates.map(date => Object.fromEntries([['date', date.slice(5)], ...series.map(s => [s.name, s.days.find(d => d.date === date)?.aqi ?? null])]));
-  const colors = [c.brand, '#c2410c'];
+  const colors = [c.brand, '#c2410c', '#0f766e', '#7c3aed', '#a16207', '#be185d']; // saved places compare up to six lines
   return (
     <figure>
       <div className="h-64" aria-hidden="true">
@@ -55,7 +55,7 @@ export const DailyTrend: React.FC<{ series: { name: string; days: { date: string
             {[50, 100, 150].map(v => <ReferenceLine key={v} y={v} stroke={aqiColor(v + 1)} strokeDasharray="4 4" strokeOpacity={0.9} />)}
             <Tooltip formatter={(v: unknown, n: unknown) => [`AQI ${v} (${category(Number(v))})`, String(n)]} {...tipStyle(c)} />
             <Legend onClick={(e: { dataKey?: unknown }) => { const k = String(e.dataKey); setOff(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k])); }} wrapperStyle={{ cursor: 'pointer', color: c.ink, fontSize: 14 }} />
-            {series.map((s, i) => <Line key={s.name} dataKey={s.name} hide={off.includes(s.name)} stroke={colors[i % 2]} strokeWidth={2.5} dot={false} connectNulls={false} type="monotone" isAnimationActive={false} />)}
+            {series.map((s, i) => <Line key={s.name} dataKey={s.name} hide={off.includes(s.name)} stroke={colors[i % colors.length]} strokeWidth={2.5} dot={false} connectNulls={false} type="monotone" isAnimationActive={false} />)}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -100,12 +100,12 @@ export const GuidelineBars: React.FC<{ rows: { name: string; value: number; guid
             <XAxis type="number" domain={[0, top]} ticks={Array.from({ length: top + 1 }, (_, i) => i)} tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={{ stroke: c.line }} tickFormatter={v => `${v}×`} />
             <YAxis type="category" dataKey="name" tick={{ fill: c.ink, fontSize: 13 }} tickLine={false} axisLine={false} width={48} />
             <ReferenceLine x={1} stroke={c.ink} strokeDasharray="4 4" label={{ value: 'WHO', fill: c.muted, fontSize: 12, position: 'top' }} />
-            <Tooltip cursor={{ fill: c.line, opacity: 0.4 }} formatter={(v: unknown, _n: unknown, p: { payload?: { value: number; guideline: number; measure: string } }) => [`${v}× (${p.payload?.measure} ${p.payload?.value} µg/m³, guideline ${p.payload?.guideline})`, 'vs WHO']} {...tipStyle(c)} />
+            <Tooltip cursor={{ fill: c.line, opacity: 0.4 }} formatter={(v: unknown, _n: unknown, p: { payload?: { value: number; guideline: number; measure: string } }) => [`${timesGuideline(Number(v))} (${p.payload?.measure} ${p.payload?.value} µg/m³, guideline ${p.payload?.guideline})`, 'vs WHO']} {...tipStyle(c)} />
             <Bar dataKey="ratio" radius={[0, 4, 4, 0]} isAnimationActive={false}>{rows.map(r => <Cell key={r.name} fill={r.ratio > 1 ? c.danger : c.brand} />)}</Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <SrTable caption="30-day pollutant levels against WHO guidelines" head={['Pollutant', 'Measure', 'µg/m³', 'Guideline', 'Times guideline']} rows={rows.map(r => [r.name, r.measure, r.value, r.guideline, r.ratio])} />
+      <SrTable caption="30-day pollutant levels against WHO guidelines" head={['Pollutant', 'Measure', 'µg/m³', 'Guideline', 'Times guideline']} rows={rows.map(r => [r.name, r.measure, r.value, r.guideline, timesGuideline(r.ratio)])} />
     </figure>
   );
 };
