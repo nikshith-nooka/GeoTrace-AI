@@ -32,6 +32,11 @@ export interface PlaceRow {
   lat: number;
   lng: number;
   at: string;
+  // Saved places only, all optional (not indexed, so no schema change):
+  label?: string;   // the person's own name for the place
+  note?: string;    // a short note
+  alertAt?: number; // this place's alert level; the profile's level when missing
+  order?: number;   // position in the person's list; newest first when missing
 }
 
 class GeoTraceDB extends Dexie {
