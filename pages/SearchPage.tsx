@@ -1,14 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { currentAqiMany } from '../services/airData';
+import { currentAqiManyWithTime } from '../services/airData';
 import { categoryCounts, filterWorld, worldRows } from '../services/explore';
-import { listPlaces, savePlace, useSession, type SavedPlace } from '../services/accounts';
+import { clearHistory, listPlaces, removePlace, savePlace, useSession, type SavedPlace } from '../services/accounts';
 import { dotCities, REGIONS, type Region } from '../data/cities';
 import type { Place } from '../types';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { CategoryBars } from '../components/charts';
-import { AqiBadge, AqiLegend, ErrorState, PageHeader, Skeleton } from '../components/ui';
-import { BookmarkIcon, ClockIcon } from '../components/icons';
+import { AqiBadge, AqiLegend, ErrorState, PageHeader, Skeleton, StaleNote } from '../components/ui';
+import { BookmarkFilledIcon, BookmarkIcon, ClockIcon, CloseIcon } from '../components/icons';
 import { useToast } from '../components/Toast';
 
 const mapLink = (p: Place) => `/map?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(4)}&name=${encodeURIComponent(p.name)}`;
@@ -19,25 +19,36 @@ const SearchPage: React.FC = () => {
   const session = useSession();
   const toast = useToast();
   const [recent, setRecent] = useState<SavedPlace[]>([]);
+  const [saved, setSaved] = useState<SavedPlace[]>([]);
   const [aqis, setAqis] = useState<(number | null)[] | null>(null);
+  const [fresh, setFresh] = useState<{ at: number; stale: boolean } | null>(null);
   const [error, setError] = useState(false);
   const [region, setRegion] = useState<Region | 'All'>('All');
   const [hidden, setHidden] = useState<number[]>([]);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => { listPlaces('history').then(setRecent); }, [session]);
+  const loadMine = useCallback(() => { listPlaces('history').then(setRecent); listPlaces('saved').then(setSaved); }, []);
+  useEffect(loadMine, [session, loadMine]);
   useEffect(() => {
     setError(false); setAqis(null);
-    currentAqiMany(dotCities).then(setAqis).catch(() => setError(true));
+    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setFresh({ at: r.fetchedAt, stale: r.stale }); }).catch(() => setError(true));
   }, [attempt]);
 
   const rows = useMemo(() => (aqis ? worldRows(dotCities, aqis) : []), [aqis]);
   const inRegion = filterWorld(rows, region, []);
   const shown = filterWorld(rows, region, hidden);
 
-  const save = async (p: Place) => {
-    try { await savePlace(p); toast(`Saved ${p.name}.`); } catch (e) { toast(e instanceof Error ? e.message : 'Could not save.', 'error'); }
+  const savedRow = (p: Place) => saved.find(s => Math.abs(s.lat - p.lat) < 0.005 && Math.abs(s.lng - p.lng) < 0.005);
+  const toggleSave = async (p: Place) => {
+    try {
+      const row = savedRow(p);
+      if (row) { await removePlace(row.id); toast(`Removed ${p.name} from saved places.`); }
+      else { await savePlace(p); toast(`Saved ${p.name}.`); }
+      setSaved(await listPlaces('saved'));
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not save.', 'error'); }
   };
+  const dropRecent = async (p: SavedPlace) => { await removePlace(p.id); toast(`Removed ${p.name} from recent searches.`); loadMine(); };
+  const dropAllRecent = async () => { await clearHistory(); toast('Cleared your recent searches.'); loadMine(); };
 
   return (
     <>
@@ -46,8 +57,16 @@ const SearchPage: React.FC = () => {
 
       {recent.length > 0 && (
         <section aria-labelledby="recent-h" className="mt-8">
-          <h2 id="recent-h" className="h-section mb-3">Recent</h2>
-          <ul className="flex flex-wrap gap-2">{recent.slice(0, 8).map(p => <li key={p.id}><Link to={mapLink(p)} className="btn btn-secondary btn-sm max-w-[18rem]"><ClockIcon className="w-4 h-4 shrink-0" /><span className="truncate">{p.name}</span></Link></li>)}</ul>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 id="recent-h" className="h-section">Recent searches</h2>
+            <button onClick={dropAllRecent} className="btn btn-ghost btn-sm">Clear all</button>
+          </div>
+          <ul className="flex flex-wrap gap-2">{recent.slice(0, 10).map(p => (
+            <li key={p.id} className="inline-flex items-stretch rounded-xl border border-line bg-surface max-w-[20rem]">
+              <Link to={mapLink(p)} className="inline-flex items-center gap-2 pl-3 pr-2 h-9 text-sm font-semibold min-w-0 hover:text-brand"><ClockIcon className="w-4 h-4 shrink-0 text-muted" /><span className="truncate">{p.name}</span></Link>
+              <button onClick={() => dropRecent(p)} className="px-2 text-muted hover:text-danger border-l border-line rounded-r-xl" aria-label={`Remove ${p.name} from recent searches`}><CloseIcon className="w-3.5 h-3.5" /></button>
+            </li>
+          ))}</ul>
         </section>
       )}
 
@@ -58,6 +77,7 @@ const SearchPage: React.FC = () => {
             <select id="s-region" value={region} onChange={e => setRegion(e.target.value as Region | 'All')} className="field h-10"><option value="All">Whole world</option>{REGIONS.map(r => <option key={r}>{r}</option>)}</select>
           </div>
         </div>
+        {fresh && <StaleNote at={fresh.at} stale={fresh.stale} onRetry={() => setAttempt(a => a + 1)} className="mb-4" />}
         {error && <ErrorState message="The live city values could not be loaded. Check your connection and try again." onRetry={() => setAttempt(a => a + 1)} />}
         {!aqis && !error && <div className="grid lg:grid-cols-2 gap-6"><Skeleton className="h-64" /><Skeleton className="h-64" /></div>}
         {aqis && (
@@ -79,7 +99,9 @@ const SearchPage: React.FC = () => {
                       <td className="pl-4"><Link to={mapLink(p)} className="font-semibold hover:underline">{r.city.name}</Link><span className="block text-sm text-muted">{r.city.country}</span></td>
                       <td className="font-display text-xl font-semibold">{r.aqi}</td>
                       <td className="hidden sm:table-cell"><AqiBadge aqi={r.aqi} short /></td>
-                      <td className="pr-4 text-right"><button onClick={() => save(p)} className="btn btn-ghost btn-icon h-9 w-9" aria-label={`Save ${r.city.name}`}><BookmarkIcon className="w-4 h-4" /></button></td>
+                      <td className="pr-4 text-right">{savedRow(p)
+                        ? <button onClick={() => toggleSave(p)} aria-pressed="true" className="btn btn-ghost btn-icon h-9 w-9 text-brand" aria-label={`${r.city.name} is saved. Remove it`} title="Saved"><BookmarkFilledIcon className="w-4 h-4" /></button>
+                        : <button onClick={() => toggleSave(p)} aria-pressed="false" className="btn btn-ghost btn-icon h-9 w-9" aria-label={`Save ${r.city.name}`} title="Save"><BookmarkIcon className="w-4 h-4" /></button>}</td>
                     </tr>
                   );
                 })}</tbody>
