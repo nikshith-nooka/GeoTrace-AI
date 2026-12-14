@@ -1,7 +1,7 @@
 // Turns live air data into the report shapes the screens show. Pure functions, no network: every number comes
 // from the AirData passed in (Open-Meteo / Copernicus CAMS), and the words come from the EPA and WHO tables in aqi.ts.
 import type { CityHealthSnapshot, Facility, Hazard, LocationAnalysisResult } from '../types';
-import { band, category, level, WHO } from './aqi';
+import { band, category, level, modelGap, WHO } from './aqi';
 import type { AirData, OsmPlace } from './airData';
 
 export const SOURCE_NOTE = 'Data: Copernicus CAMS air quality model via Open-Meteo.';
@@ -93,8 +93,7 @@ export function pickFacilities(places: OsmPlace[], lat: number, lng: number, per
   return out;
 }
 
-/** True when PM2.5, PM10, NO2 and ozone are all exactly 0: the model's data is missing, not the air perfectly clean. */
-export const modelGap = (c: AirData['current']) => [c.pm2_5, c.pm10, c.nitrogen_dioxide, c.ozone].every(v => v === 0);
+export { modelGap };
 
 export function buildLocationAnalysis(args: { name: string; air: AirData; places: OsmPlace[]; lat: number; lng: number; imageUrl: string }): LocationAnalysisResult {
   const { air } = args;
