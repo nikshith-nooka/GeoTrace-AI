@@ -1,0 +1,186 @@
+{
+ "label": "before",
+ "date": "2026-12-14",
+ "questions": 60,
+ "dev": {
+  "notes": 25,
+  "top1": 0.84,
+  "top3": 0.92,
+  "end_to_end": 0.64,
+  "routing": "5/5",
+  "overall": 0.7,
+  "misses": [
+   {
+    "q": "why is it worse at night",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "notes",
+    "got": "ozone",
+    "score": 0.556,
+    "answered": true,
+    "rank": 7,
+    "ok": false
+   },
+   {
+    "q": "aqi 160 what should i do",
+    "want": "unhealthy",
+    "kind": "note",
+    "routed": "live",
+    "got": "unhealthy",
+    "score": 0.879,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "why is the air so bad in winter",
+    "want": "winter",
+    "kind": "note",
+    "routed": "live",
+    "got": "winter",
+    "score": 0.677,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "when is the air cleanest during the day",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "live",
+    "got": "time-of-day",
+    "score": 0.927,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "why is the air so bad after diwali",
+    "want": "fireworks",
+    "kind": "note",
+    "routed": "live",
+    "got": "fireworks",
+    "score": 0.981,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "why is pollution higher in the evening",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "notes",
+    "got": "ozone",
+    "score": 0.677,
+    "answered": true,
+    "rank": 6,
+    "ok": false
+   },
+   {
+    "q": "is it worse in the morning or evening",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "notes",
+    "got": "ozone",
+    "score": 0.55,
+    "answered": true,
+    "rank": 2,
+    "ok": false
+   },
+   {
+    "q": "is the air better early in the morning",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "live",
+    "got": "time-of-day",
+    "score": 0.639,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "what does an aqi of 60 mean",
+    "want": "moderate",
+    "kind": "note",
+    "routed": "notes",
+    "got": "aqi",
+    "score": 0.701,
+    "answered": true,
+    "rank": 2,
+    "ok": false
+   }
+  ]
+ },
+ "test": {
+  "notes": 26,
+  "top1": 0.962,
+  "top3": 0.962,
+  "end_to_end": 0.808,
+  "routing": "3/4",
+  "overall": 0.8,
+  "misses": [
+   {
+    "q": "is it ok to go for a jog in delhi today",
+    "want": "live",
+    "kind": "route",
+    "got": "notes",
+    "ok": false
+   },
+   {
+    "q": "aqi is 85 is that bad",
+    "want": "moderate",
+    "kind": "note",
+    "routed": "live",
+    "got": "moderate",
+    "score": 0.85,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "aqi is 320!!",
+    "want": "hazardous",
+    "kind": "note",
+    "routed": "live",
+    "got": "hazardous",
+    "score": 0.81,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "what is the who limit",
+    "want": "who",
+    "kind": "note",
+    "routed": "notes",
+    "got": "who",
+    "score": 0.282,
+    "answered": false,
+    "rank": 1,
+    "ok": false
+   },
+   {
+    "q": "why does pollution go up at night",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "notes",
+    "got": "winter",
+    "score": 0.566,
+    "answered": true,
+    "rank": 19,
+    "ok": false
+   },
+   {
+    "q": "why is the air dirtier in the evening",
+    "want": "time-of-day",
+    "kind": "note",
+    "routed": "live",
+    "got": "time-of-day",
+    "score": 0.64,
+    "answered": true,
+    "rank": 1,
+    "ok": false
+   }
+  ]
+ }
+}
