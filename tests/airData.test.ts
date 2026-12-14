@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchAir, formatCoords, nearbyPlaces, NetworkError, parseCoords, placeName, satelliteImageUrl, searchPlace } from '../services/airData';
+import { fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
 import sydney from './fixtures/air-sydney.json';
 
 const respond = (body: unknown, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }) as Response);
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('reading coordinates', () => {
   it('parses "lat, lng" and rejects nonsense', () => {
@@ -71,6 +71,34 @@ describe('place names and search', () => {
   });
 });
 
+describe('Nominatim usage policy', () => {
+  it('sends lookups started together at least 1.1 s apart', async () => {
+    const at: number[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => { at.push(Date.now()); return { ok: true, status: 200, json: async () => ({ address: { city: 'X', country: 'Y' } }) } as Response; }));
+    await placeName(10.1, 10.1);
+    await Promise.all([placeName(20.2, 20.2), placeName(30.3, 30.3)]); // both have to wait for the first
+    expect(at).toHaveLength(3);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(1050);
+    expect(at[2] - at[1]).toBeGreaterThanOrEqual(1050);
+  });
+  it('caches address searches, including ones that found nothing', async () => {
+    const f = vi.fn()
+      .mockResolvedValue({ ok: true, json: async () => ({}) }); // Open-Meteo finds nothing, Nominatim returns {}
+    f.mockResolvedValueOnce({ ok: true, json: async () => ({}) }).mockResolvedValueOnce({ ok: true, json: async () => ([]) });
+    vi.stubGlobal('fetch', f);
+    expect(await searchPlace('Nowhere Street 99')).toBeNull();
+    const calls = f.mock.calls.length;
+    f.mockResolvedValue({ ok: true, json: async () => ({}) });
+    expect(await searchPlace('nowhere street 99')).toBeNull();
+    expect(f.mock.calls.filter(c => String(c[0]).includes('nominatim'))).toHaveLength(1);
+    expect(f.mock.calls.length).toBe(calls + 1); // only Open-Meteo again
+  });
+});
+
+const hospital = { elements: [{ lat: 1, lon: 2, tags: { amenity: 'hospital', name: 'City Hospital' } }] };
+const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+const htmlError = { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } } as unknown as Response;
+
 describe('Overpass places', () => {
   it('reads hospitals, clinics and parks', async () => {
     vi.stubGlobal('fetch', respond({ elements: [
@@ -78,18 +106,58 @@ describe('Overpass places', () => {
       { center: { lat: 3, lon: 4 }, tags: { leisure: 'park', name: 'Lodhi Garden' } },
       { lat: 5, lon: 6, tags: { amenity: 'clinic' } },
     ] }));
-    expect(await nearbyPlaces(0, 0)).toEqual([
+    expect(await nearbyPlaces(0, 0)).toEqual({ source: 'overpass', places: [
       { name: 'City Hospital', kind: 'Hospital', lat: 1, lng: 2 },
       { name: 'Lodhi Garden', kind: 'Park', lat: 3, lng: 4 },
-    ]);
+    ] });
   });
-  it('uses the other server when one is busy, and fails when both are', async () => {
-    const busy = { elements: [], remark: 'runtime error: Query timed out' };
-    const f = vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () =>
-      url.includes('kumi') ? { elements: [{ lat: 1, lon: 2, tags: { amenity: 'hospital', name: 'City Hospital' } }] } : busy }) as Response);
+  it('tries the servers in turn: a 502, then an HTML error page with status 200, then an answer', async () => {
+    const f = vi.fn(async (url: string) =>
+      url === OVERPASS_SERVERS[0] ? ({ ok: false, status: 502, json: async () => ({}) } as Response)
+      : url === OVERPASS_SERVERS[1] ? htmlError
+      : ok(hospital));
     vi.stubGlobal('fetch', f);
-    expect(await nearbyPlaces(0, 0)).toEqual([{ name: 'City Hospital', kind: 'Hospital', lat: 1, lng: 2 }]);
-    vi.stubGlobal('fetch', respond(busy));
-    await expect(nearbyPlaces(0, 0)).rejects.toBeInstanceOf(NetworkError);
+    expect((await nearbyPlaces(0, 0, 0)).places).toEqual([{ name: 'City Hospital', kind: 'Hospital', lat: 1, lng: 2 }]);
+    expect(f.mock.calls.map(c => c[0])).toEqual(OVERPASS_SERVERS);
+  });
+  it('waits and retries the round when every server is busy', async () => {
+    let n = 0;
+    const f = vi.fn(async () => (++n <= OVERPASS_SERVERS.length ? ok({ elements: [], remark: 'runtime error: Query timed out' }) : ok(hospital)));
+    vi.stubGlobal('fetch', f);
+    const t0 = Date.now();
+    expect((await nearbyPlaces(0, 0, 200)).source).toBe('overpass');
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(190);
+    expect(f).toHaveBeenCalledTimes(OVERPASS_SERVERS.length + 1);
+  });
+  it('falls back to Nominatim search when every Overpass server fails twice', async () => {
+    const f = vi.fn(async (url: string) => {
+      if (url.includes('overpass')) return { ok: false, status: 504, json: async () => ({}) } as Response;
+      return ok(url.includes('q=hospital')
+        ? [{ name: 'Kurla Hospital', category: 'amenity', type: 'hospital', lat: '19.07', lon: '72.88' }, { name: '', category: 'amenity', type: 'hospital', lat: '0', lon: '0' }]
+        : [{ name: 'N Ward Park', category: 'leisure', type: 'park', lat: '19.08', lon: '72.89' }, { name: 'Bus stop', category: 'highway', type: 'bus_stop', lat: '0', lon: '0' }]);
+    });
+    vi.stubGlobal('fetch', f);
+    const r = await nearbyPlaces(19.076, 72.878, 0);
+    expect(r.source).toBe('nominatim');
+    expect(r.places).toEqual([
+      { name: 'Kurla Hospital', kind: 'Hospital', lat: 19.07, lng: 72.88 },
+      { name: 'N Ward Park', kind: 'Park', lat: 19.08, lng: 72.89 },
+    ]);
+    expect(f.mock.calls.filter(c => String(c[0]).includes('overpass'))).toHaveLength(OVERPASS_SERVERS.length * 2);
+    const nm = new URL(String(f.mock.calls.find(c => String(c[0]).includes('nominatim'))![0]));
+    expect(nm.searchParams.get('bounded')).toBe('1');
+  });
+  it('says plainly that the places servers are busy when everything fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const err = await nearbyPlaces(5, 5, 0).catch(e => e);
+    expect(err).toBeInstanceOf(NetworkError);
+    expect(err.message).toBe(PLACES_BUSY);
+  });
+  it('keeps answers for a week, so the same spot asks no server again', async () => {
+    const f = vi.fn(async () => ok(hospital));
+    vi.stubGlobal('fetch', f);
+    await nearbyPlaces(28.6111, 77.2111);
+    expect(await nearbyPlaces(28.6149, 77.2149)).toMatchObject({ source: 'cache' }); // same ~1 km cell
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });
