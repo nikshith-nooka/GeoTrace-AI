@@ -7,6 +7,9 @@ import type { City, Region } from '../data/cities';
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
+/** A ratio to a guideline, always with one decimal: 1.0×, 2.4×. */
+export const timesGuideline = (ratio: number) => `${ratio.toFixed(1)}×`;
+
 export const CATEGORY_NAMES: AqiCategory[] = ['Good', 'Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'];
 
 // ---------- World list (the 50 globe cities, one live request) ----------
