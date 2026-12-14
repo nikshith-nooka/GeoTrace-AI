@@ -24,6 +24,8 @@ let tfidf: ReturnType<typeof buildIndex> | null = null;
 export type Intent = 'emergency' | 'diagnosis' | 'greeting' | 'thanks' | 'bye' | 'tip' | 'live' | 'forecast' | 'notes';
 
 const LIVE = /\b(air quality|aqi|pollution level|how('s| is) the air|air (like|today|now|right now)|is the air|safe to (run|jog|walk|cycle|bike|exercise|go out(side)?|play|work out)|(can|should) i (run|jog|walk|cycle|exercise|go out(side)?|play|work out)|smog (today|now|in))\b/;
+// "Is it ok to go for a jog", "fine to take the kids to the park": an outdoor plan asked about as a yes or no.
+const OUTDOOR_PLAN = /\b(ok|okay|fine|safe|alright|all right|a good idea|good) (to|for) (go |head |take [a-z ]{1,20} )?(out )?(for |to )?(a |the )?(run|jog|walk|ride|cycle|bike ride|bike|exercise|workout|work out|play|swim|park|outside|outdoors)\b/;
 const FORECAST = /\b(best time|cleanest (time|hour)|when (should|can|is it (safe|best|good)) |forecast|tomorrow|later today|tonight)\b/;
 
 export function intentOf(message: string): Intent {
@@ -40,7 +42,7 @@ export function intentOf(message: string): Intent {
   const general = /\b(what is|what does|what are|explain|mean|meaning|why|usually|typically|in general)\b|\b(when|if|with) (the )?(air|aqi|pollution|smog)\b|\bpolluted\b|\bbad air\b/.test(m)
     || /\baqi (is |of |at |reads )?\d+|\b\d+ aqi\b/.test(m)
     || /\b(better|worse|cleaner|dirtier|higher|lower|cleanest|worst)\b.*\b(morning|evening|night|afternoon|during the day)\b/.test(m);
-  if (LIVE.test(m) && (!general || placeIn(message))) return 'live';
+  if ((LIVE.test(m) || OUTDOOR_PLAN.test(m)) && (!general || placeIn(message))) return 'live';
   return 'notes';
 }
 
@@ -50,7 +52,19 @@ export function placeIn(message: string): string | null {
   const m = message.replace(/[?!.]+$/, '').match(/^.*\b(?:in|at|for|near|around)\s+([A-Za-z][A-Za-z .,'-]{1,50})$/i);
   if (!m) return null;
   const place = m[1].replace(/\b(today|now|right now|tonight|tomorrow|this (morning|afternoon|evening|week))\b/gi, '').replace(/[ ,]+$/, '').trim();
+  // "for a run when the air is bad" is an activity and a condition, not a place.
+  if (/^(a|an)\s|\b(when|if|while|because|with)\b/i.test(place)) return null;
   return place && !/^(the (morning|afternoon|evening|night|day)|night|(the )?(winter|summer|autumn|fall|spring|monsoon)|my area|here|my city)$/i.test(place) ? place : null;
+}
+
+/**
+ * Spells out abbreviations the matcher reads as ordinary words: "the who limit" is the World Health Organization,
+ * not the question word; "epa" is the US Environmental Protection Agency. The question word "who" is left alone.
+ */
+export function expandAbbreviations(message: string): string {
+  return message
+    .replace(/\b(the|a|an|per|by|from) who\b|\bwho(?='?s? (limit|guideline|level|standard|recommend|value|target))/gi, (w, pre) => `${pre ? `${pre} ` : ''}World Health Organization (WHO)`)
+    .replace(/\bepa\b/gi, 'US Environmental Protection Agency (EPA)');
 }
 
 /** The closest notes for a message, best first, with their similarity. */
@@ -59,13 +73,13 @@ export async function retrieve(message: string, method: 'minilm' | 'tfidf' = 'mi
   let threshold = NOTE_THRESHOLD;
   if (method === 'minilm') {
     try {
-      const [q, ...docs] = await embed([message, ...DOCS.map(d => d.text)]);
+      const [q, ...docs] = await embed([expandAbbreviations(message), ...DOCS.map(d => d.text)]);
       scores = docs.map(d => cosine(q, d));
     } catch { /* fall back to TF-IDF below */ }
   }
   if (!scores) {
     tfidf ??= buildIndex(DOCS.map(d => d.text));
-    scores = search(tfidf, message);
+    scores = search(tfidf, expandAbbreviations(message));
     threshold = TFIDF_THRESHOLD;
   }
   const best = new Map<Note, number>();
