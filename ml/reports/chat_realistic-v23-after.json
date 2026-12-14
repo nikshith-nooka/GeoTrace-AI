@@ -1,0 +1,35 @@
+{
+ "label": "v23-after",
+ "date": "2026-12-14",
+ "questions": 60,
+ "dev": {
+  "notes": 25,
+  "top1": 0.96,
+  "top3": 1,
+  "end_to_end": 0.96,
+  "routing": "5/5",
+  "overall": 0.967,
+  "misses": [
+   {
+    "q": "what does an aqi of 60 mean",
+    "want": "moderate",
+    "kind": "note",
+    "routed": "notes",
+    "got": "aqi",
+    "score": 0.701,
+    "answered": true,
+    "rank": 2,
+    "ok": false
+   }
+  ]
+ },
+ "test": {
+  "notes": 26,
+  "top1": 1,
+  "top3": 1,
+  "end_to_end": 1,
+  "routing": "4/4",
+  "overall": 1,
+  "misses": []
+ }
+}
