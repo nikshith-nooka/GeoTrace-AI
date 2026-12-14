@@ -1,430 +1,157 @@
-# 🛰️ GEOTRACE AI // ZENCODERS
-### *Next-Generation Planetary Atmospheric Intelligence & 3D Spatial Biosphere Telemetry System*
+# GeoTrace AI
 
-```
-   ██████╗ ███████╗ ██████╗ ████████╗██████╗  █████╗  ██████╗███████╗     █████╗ ██╗
-  ██╔════╝ ██╔════╝██╔═══██╗╚══██╔══╝██╔══██╗██╔══██╗██╔════╝██╔════╝    ██╔══██╗██║
-  ██║  ███╗█████╗  ██║   ██║   ██║   ██████╔╝███████║██║     █████╗      ███████║██║
-  ██║   ██║██╔══╝  ██║   ██║   ██║   ██╔══██╗██╔══██║██║     ██╔══╝      ██╔══██║██║
-  ╚██████╔╝███████╗╚██████╔╝   ██║   ██║  ██║██║  ██║╚██████╗███████╗    ██║  ██║██║
-   ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚══════╝    ╚═╝  ╚═╝╚═╝
-```
+Live air quality on a 3D globe. Tap anywhere on Earth (or search a place) to see the current US AQI, the pollutants behind it, a 24-hour forecast, what to watch out for, and the nearest hospitals, clinics and parks. Tap one of ten city names for a 30-day air snapshot. The dashboard adds a photo haze check, an AQI forecast for the last place you looked at, healthy-route tips and a clean-air chat.
 
-<div align="center">
+There is no API key, no paid service, no account server and no app server. The app is a static site that runs in your browser. Live facts come from free public services that need no key; the photo check and the chat run on your device.
 
-[![Vite](https://img.shields.io/badge/Vite-6.2.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![React 19](https://img.shields.io/badge/React-19.2.4-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8.2-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Three.js](https://img.shields.io/badge/Three.js-r179-000000?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
-[![Gemini 3 Flash](https://img.shields.io/badge/Gemini_3_Flash-Multimodal_AI-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white)](https://ai.google.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-Modern_Glassmorphism-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Status](https://img.shields.io/badge/System_Status-HYPER--OPERATIONAL-00FF66?style=for-the-badge)](https://github.com)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+## What each feature uses
 
-**[ 🌐 Launch Live Command Center ](https://ais-dev-mx24xhsnnoo7tpzjj76xka-608293489281.asia-southeast1.run.app)** • **[ 📖 System Documentation ](#-system-architecture)** • **[ ⚡ Quickstart ](#-rapid-deployment-guide)** • **[ 👥 Team Zencoders ](#-command-crew--team-zencoders)**
+| Feature | Before | Now |
+|---|---|---|
+| **Location report** (tap the globe or search) | Cloud language model with web search, which wrote the AQI, pollutants, hazards and hospitals as text | Current AQI and pollutants from the **Open-Meteo Air Quality API** (Copernicus CAMS model data). Category and health message from the **US EPA AQI** tables. "Things to watch" lists each pollutant above its **WHO 2021** guideline, plus a warning if the forecast gets worse. Place name from **OpenStreetMap Nominatim**. Hospitals, clinics and parks from **OpenStreetMap via Overpass**. The picture is real **Esri World Imagery** of the spot. Same `{ analysis, imageUrl }` shape. |
+| **24-hour trend** in the report | Made up from the current AQI (x1.05, x0.95, ...) | The real hourly forecast for now, +6 h, +12 h, +18 h, +24 h |
+| **City snapshot** (tap a city name) | Cloud model wrote a score, 5 highlights and 3 risks | The last 30 days of hourly data from Open-Meteo: clean-air score (100 minus half the 30-day average AQI), 5 highlights (AQI now, 30-day average, good-air days, usual cleanest hour, average PM2.5) and the 3 most serious concerns (PM2.5, ozone and NO2 against WHO guidelines, unhealthy days, worst hour). Same shape. |
+| **Search** | Cloud model guessed coordinates | Built-in city list, typed coordinates ("28.61, 77.21"), then the **Open-Meteo Geocoding API**, then Nominatim for addresses and landmarks. Same shape. |
+| **Photo haze check** | Cloud vision model gave a "risk index", pollutant and advice | A frozen **DINOv2-small** image model and a small logistic-regression head trained here, run on your device. Returns a haze score from 0 to 100 that is always labelled as an estimate, what the photo shows ("No visible haze", "Some haze", "Visible haze") and advice that points to the live AQI. Same fields. You can say whether the photo looked clear or hazy; that is stored on your device and can be exported for retraining. |
+| **Clean-air chat** | Cloud chat model | Safety rules first (emergencies, no diagnoses), then live answers for a named place ("Is it safe to run in London?"), then 40 written notes matched with **MiniLM** sentence embeddings. Returns a string as before. |
+| **Dashboard forecast and greeting** | Fixed numbers and "Optimal" written into the page | The real 24-hour forecast, current category and cleanest hour for the last place you looked at (New Delhi by default) |
+| **Coloured dots on the globe** | 120 random dots in random colours | The current AQI of 50 world cities, in one request, cached for an hour |
+| **Login** | A switch in memory | The same switch, remembered on this device (no account, no password) |
 
----
+The look, layout and colours are the same as the original app. Wording was changed to plain language, and a few bugs were fixed (listed at the end). The app has one (dark) theme, as before; it looks the same with the system set to light or dark.
 
-> *"The atmosphere is not merely what we breathe; it is the thermodynamic envelope that keeps civilization alive. GeoTrace AI makes the invisible visible."*
+## Which features need internet
 
-</div>
+| Needs internet (free public services, no key) | Works offline |
+|---|---|
+| Location report, city snapshot, search, globe dots, dashboard forecast, live chat answers, satellite pictures and zoomed-in globe imagery | Photo haze check, chat notes, safety replies and tips, the globe itself (bundled texture), all pages and fonts |
 
----
+When a live service cannot be reached, the app says so in plain words ("You seem to be offline. Live air data needs an internet connection...") instead of failing silently. Reports opened in the last hour are cached on the device and still show.
 
-## 📑 Mission Navigation
+Outside requests the app makes: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de` and `overpass.kumi.systems` (both asked at once, first answer used), `server.arcgisonline.com`, and the home page background video from `media.istockphoto.com`, as in the original (see Limitations).
 
-- [🌟 Executive Summary & Mission](#-executive-summary--mission)
-- [✨ Killer Features Breakdown](#-killer-features-breakdown)
-  - [1. 3D Spatial Planetary Biosphere Trace](#1--3d-spatial-planetary-biosphere-trace)
-  - [2. Multimodal AI Vision Pollution Scanner](#2--multimodal-ai-vision-pollution-scanner)
-  - [3. Neural AQI Predictor & Diurnal Temporal Engine](#3--neural-aqi-predictor--diurnal-temporal-engine)
-  - [4. Healthy Microclimate Corridor Navigation](#4--healthy-microclimate-corridor-navigation)
-  - [5. GeoTrace Atmospheric Copilot](#5--geotrace-atmospheric-copilot)
-  - [6. Deep Environmental Audit with Search Grounding](#6--deep-environmental-audit-with-search-grounding)
-  - [7. High-Performance Telemetry Caching Engine](#7--high-performance-telemetry-caching-engine)
-  - [8. Cyberpunk Atmospheric Boot Loader](#8--cyberpunk-atmospheric-boot-loader)
-- [🏗️ System Architecture & Data Flow](#️-system-architecture--data-flow)
-- [📊 EPA AQI Standard Classification Matrix](#-epa-aqi-standard-classification-matrix)
-- [💻 Technology Stack & Matrix](#-technology-stack--matrix)
-- [📁 Project Anatomy & Directory Map](#-project-anatomy--directory-map)
-- [⚡ Rapid Deployment Guide](#-rapid-deployment-guide)
-- [🧠 Google GenAI (Gemini 3 Flash) Integration](#-google-genai-gemini-3-flash-preview-integration)
-- [👥 Command Crew // Team Zencoders](#-command-crew--team-zencoders)
-- [🔮 Planetary Roadmap](#-planetary-roadmap)
-- [🛡️ Security, Privacy & Eco-Footprint](#️-security-privacy--eco-footprint)
-- [📜 License](#-license)
+## Architecture
 
----
+![Architecture: the React app in the browser calls geoService, the photo haze check and the clean-air chat. geoService fetches Open-Meteo and OpenStreetMap data and the report builder turns it into the report shapes. The haze check uses DINOv2-small with a trained head; the chat uses MiniLM. Feedback is stored in IndexedDB and exported to the offline ML pipeline, which downloads open photo data and ships the haze head.](docs/architecture.svg)
 
-## 🌟 Executive Summary & Mission
+| Path | Contents |
+|---|---|
+| `pages/`, `components/`, `App.tsx` | Screens (React 19, React Router, Tailwind, react-globe.gl, Recharts) |
+| `services/geoService.ts` | The five functions the screens call, same names and shapes as before |
+| `services/airData.ts` | Calls to Open-Meteo, Nominatim and Overpass; friendly network errors; Nominatim limited to 1 request per second and cached |
+| `services/airReport.ts`, `services/aqi.ts` | Report and snapshot builders; EPA AQI bands and WHO guideline levels |
+| `services/haze.ts` | Photo haze check (DINOv2 features + head) |
+| `services/chat.ts`, `data/notes.ts` | Chat routing, live answers, note retrieval; the 40 notes |
+| `services/feedback.ts` | Photo feedback in IndexedDB (Dexie), export |
+| `public/models/` | DINOv2-small and MiniLM (int8 ONNX), `haze-head.json` |
+| `ml/`, `scripts/` | Offline pipeline: download with checksums, prepare and split, extract features, train and test, chat checks |
 
-**GeoTrace AI** is an ultra-high resolution environmental intelligence platform engineered by **Team Zencoders**. Combining cutting-edge **3D WebGL computer graphics**, **real-time spatial sensors**, and the power of **Google Gemini 3 Flash Preview multimodal machine learning**, GeoTrace AI bridges the chasm between raw environmental sensor data and actionable human intelligence.
+## Run it
 
-Whether tracking transboundary smog over South Asia, evaluating particulate matter ($PM_{2.5}$ & $PM_{10}$) along high-traffic urban corridors, scanning industrial chimney plumes from smartphone cameras, or plotting lowest-exposure pedestrian routes, GeoTrace AI delivers millisecond-grade atmospheric telemetry wrapped in a sleek, cinematic, glassmorphic HUD.
+Requirements: Node 20+.
 
-```
-       [ Orbital Satellites / In-Situ Sensors ]
-                          │
-                          ▼
-             ┌─────────────────────────┐
-             │  GeoTrace Ingestion API │
-             └────────────┬────────────┘
-                          │
-        ┌─────────────────┼─────────────────┐
-        ▼                 ▼                 ▼
- ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
- │  3D WebGL    │  │ Gemini 3 AI  │  │ Diurnal Time │
- │  Globe Trace │  │ Vision & LLM │  │ Forecasting  │
- └──────┬───────┘  └──────┬───────┘  └──────┬───────┘
-        │                 │                 │
-        └─────────────────┼─────────────────┘
-                          ▼
-            ┌───────────────────────────┐
-            │   Unified Executive HUD   │
-            │  (React 19 + Recharts)    │
-            └───────────────────────────┘
-```
-
----
-
-## ✨ Killer Features Breakdown
-
-### 1. 🌐 3D Spatial Planetary Biosphere Trace
-*Powered by `Three.js r179` and `react-globe.gl`*
-- **Photorealistic 3D Earth Simulation**: Real-time atmospheric glow, starfields, elevation relief, and orbital camera control.
-- **Dynamic AQI Heatmap Lattice**: Renders 120+ active sensor nodes across planetary coordinates, dynamically colored according to real-time air quality index bands (`#10b981` Good to `#7f1d1d` Hazardous).
-- **Global Metropolis Anchors**: Instant pinpoint navigation to major global hubs (New Delhi, Tokyo, London, New York, Sydney, Mumbai, Hyderabad, Bangalore, Chennai, Kolkata).
-- **Tactile Coordinates Auditing**: Click *anywhere* on the planetary surface—from ocean trenches to mountain ranges—to trigger an instant, deep atmospheric inquiry.
-
-### 2. 👁️ Multimodal AI Vision Pollution Scanner
-*Powered by Google Gemini 3 Flash Preview (`gemini-3-flash-preview`)*
-- **Optical Aerosol Analysis**: Drag & drop any digital photograph of a sky, industrial exhaust stack, vehicular traffic, or urban horizon.
-- **Risk Assessment Scoring (0-100)**: Instant quantitative evaluation of optical particulate density, smog obscuration, and particulate dispersal patterns.
-- **Dominant Pollutant Extraction**: Identifies $PM_{2.5}$, $PM_{10}$, $NO_x$, $SO_2$, or Volatile Organic Compounds (VOCs).
-- **Clinically Sound Recommendations**: Generates immediate medical guidance for asthmatics, children, elderly citizens, and athletes.
-
-### 3. 📈 Neural AQI Predictor & Diurnal Temporal Engine
-*Powered by `recharts 3.7.0` & Deep Learning Regression*
-- **24-Hour Diurnal Progression**: Visualizes microclimate changes throughout the 24-hour solar cycle—capturing peak photochemical smog formation during high UV hours and morning inversion layers.
-- **Multi-Pollutant Telemetry**: Live breakdowns of:
-  - **$PM_{2.5}$**: Respirable fine particulate matter ($<2.5\mu m$)
-  - **$PM_{10}$**: Inhalable coarse particles ($<10\mu m$)
-  - **$O_3$**: Ground-level tropospheric ozone
-  - **$NO_2$**: Nitrogen dioxide combustion emissions
-- **Temporal Forecast Bands**: Predictive forward models at `+6h`, `+12h`, `+18h`, and `+24h` horizons with automated risk gradient fills.
-
-### 4. 🧭 Healthy Microclimate Corridor Navigation
-- **Exposure-Minimizing Route Planning**: Reroutes pedestrians, cyclists, and commuters away from high-concentration pollution choke points.
-- **Medical & Green Sanctuaries Discovery**: Automatically maps nearby critical facilities:
-  - 🏥 **Hospitals & Urgent Care Centers** (for respiratory distress emergencies)
-  - 🩺 **Pulmonary & Allergy Clinics**
-  - 🌳 **Oxygen Parks & High-Canopy Arboretums** (for clean air replenishment)
-
-### 5. 🤖 GeoTrace Atmospheric Copilot
-*Powered by Gemini 3 Flash Conversational Intelligence*
-- **Expert Environmental Science Persona**: An empathetic, highly articulate, polite, and scientifically rigorous atmospheric advisor.
-- **Real-Time Queries**: Ask about localized pollen counts, volcanic ash plumes, wildfire smoke trajectories, indoor HEPA filtration recommendations, or EPA compliance.
-- **Conversational Memory**: Maintains fluid back-and-forth session context with smooth auto-scrolling terminal UI.
-
-### 6. 🛰️ Deep Environmental Audit with Search Grounding
-- **Live Google Search Grounding**: Integrates `tools: [{ googleSearch: {} }]` within Gemini to fetch breaking real-time pollution events, industrial accidents, and ambient air monitoring bulletins.
-- **AI Geocoding Subsystem**: Resolves ambiguous search queries into sub-second latitude, longitude, and formal administrative designations.
-- **High-Definition Satellite Imagery**: Feeds location-matched satellite and aerial photography directly into comprehensive localized audit briefs.
-
-### 7. ⚡ High-Performance Telemetry Caching Engine
-- **Zero-Latency In-Memory & LocalStorage Layer**: Employs key `geotrace_analysis_cache` to store previous planetary coordinate scans and city health snapshots.
-- **Offline Resilience**: Instantaneous render for frequently accessed metropolises without consuming unnecessary API compute cycles.
-
-### 8. 🚀 Cyberpunk Atmospheric Boot Loader
-- **IntroSplash Sequence**: Cinematic initialization HUD featuring satellite uplink negotiation, atmospheric sensor calibration, and neural mapping alignment with dynamic progress telemetry.
-
----
-
-## 🏗️ System Architecture & Data Flow
-
-```mermaid
-flowchart TD
-    subgraph Client ["Client Browser Runtime (React 19 + TypeScript)"]
-        UI[Executive Command HUD / Navbar]
-        Router[React Router v7 Navigation]
-        Globe[Three.js r179 + React-Globe.gl 3D Canvas]
-        Dashboard[Predictive Telemetry & AI Scanner]
-        Cache[(LocalStorage 'geotrace_analysis_cache')]
-    end
-
-    subgraph Intelligence ["Google GenAI Ecosystem"]
-        GeminiFlash["gemini-3-flash-preview Engine"]
-        SearchGrounding["Google Search Real-Time Grounding"]
-        VisionEngine["Multimodal Image Sensor Pipeline"]
-        ChatEngine["Polite Environmental Copilot"]
-    end
-
-    subgraph Data ["Atmospheric Data Sources"]
-        WorldCities[Pre-indexed 10 Major Metropolises]
-        HeatmapGrid[120 Dynamic Biosphere Nodes]
-        EPAStandards[EPA AQI Reference Scales]
-    end
-
-    UI --> Router
-    Router --> Globe
-    Router --> Dashboard
-    
-    Globe --> |Coordinates Click / Search| Cache
-    Cache --> |Cache Miss| GeminiFlash
-    GeminiFlash --> SearchGrounding
-    SearchGrounding --> |Structured JSON Schema| Globe
-    
-    Dashboard --> |Upload Image| VisionEngine
-    VisionEngine --> |Risk 0-100 & Pollutant| Dashboard
-    
-    Dashboard --> |User Query| ChatEngine
-    ChatEngine --> |Scientific Guidance| Dashboard
-    
-    WorldCities --> Globe
-    HeatmapGrid --> Globe
-    EPAStandards --> Dashboard
-```
-
----
-
-## 📊 EPA AQI Standard Classification Matrix
-
-GeoTrace AI strictly adheres to the international Environmental Protection Agency (EPA) AQI standards:
-
-| AQI Band | Category | Color Code | Dominant Health Implication | Recommended Advisory Action |
-|:---:|:---:|:---:|:---|:---|
-| **0 - 50** | **Good** | `🟢 #10b981` | Air quality is satisfactory; air pollution poses little or no risk. | Ideal conditions for outdoor exertion and cardiovascular exercise. |
-| **51 - 100** | **Moderate** | `🟡 #fbbf24` | Air quality is acceptable; slight concern for very sensitive groups. | Unusually sensitive individuals should monitor outdoor exertion. |
-| **101 - 200** | **Unhealthy** | `🟠 #f97316` | Members of sensitive groups may experience health effects; general public affected. | Wear N95/FFP2 respirators along arterial roadways; run indoor air purifiers. |
-| **201 - 300** | **Very Unhealthy**| `🔴 #ef4444` | Health alert: the risk of health effects is significantly increased for everyone. | Suspend all outdoor athletics; vulnerable groups remain strictly indoors. |
-| **301 - 500** | **Hazardous** | `🟣 #7f1d1d` | Health warning of emergency conditions: everyone is more likely to be affected. | Implement emergency seal procedures; avoid non-essential exterior exposure. |
-
----
-
-## 💻 Technology Stack & Matrix
-
-```
-╔════════════════════════════════════════════════════════════════════════════════╗
-║                        GEOTRACE AI TECHNOLOGY MATRIX                           ║
-╠══════════════════════╦══════════════════════╦══════════════════════════════════╣
-║ LAYER                ║ COMPONENT            ║ SPECIFICATION / ROLE             ║
-╠══════════════════════╬══════════════════════╬══════════════════════════════════╣
-║ Core Framework       ║ React                ║ v19.2.4 (Next-Gen VDOM)          ║
-║ Language             ║ TypeScript           ║ v5.8.2 (Strict Type Safety)      ║
-║ Bundler & Dev Server ║ Vite                 ║ v6.2.0 (ESM Hot Compilation)     ║
-║ 3D Graphics Engine   ║ Three.js             ║ v0.179.0 (WebGL Core)            ║
-║ Spatial Visualization║ react-globe.gl       ║ v2.31.1 (Interactive Earth)      ║
-║ Generative AI SDK    ║ @google/genai        ║ v1.40.0 (Google GenAI Official)  ║
-║ Primary AI Model     ║ Gemini 3 Flash       ║ 'gemini-3-flash-preview'         ║
-║ Grounding System     ║ Google Search Tool   ║ Real-time Environmental Grounding║
-║ Data Charting        ║ Recharts             ║ v3.7.0 (Responsive SVG Charts)   ║
-║ Routing Engine       ║ React Router DOM     ║ v7.13.0 (SPA Hash & Path Router) ║
-║ Styling Architecture ║ Tailwind CSS         ║ Glassmorphism, Dark Mode HUD     ║
-║ Package Management   ║ Bun / NPM            ║ Deterministic Dependency Lock    ║
-╚══════════════════════╩══════════════════════╩══════════════════════════════════╝
-```
-
----
-
-## 📁 Project Anatomy & Directory Map
-
-```text
-geotrace-ai/
-├── 📄 index.html              # HTML5 Shell & ESM importmap configuration
-├── 📄 package.json            # Core dependencies & deployment scripts
-├── 📄 tsconfig.json           # Compiler rules & TypeScript configurations
-├── 📄 vite.config.ts          # Vite build pipeline, plugins & alias map
-├── 📄 metadata.json           # AI Studio applet specifications & permissions
-├── 📄 types.ts                # Strict TypeScript interfaces (AQI, Facility, etc.)
-├── 📄 constants.ts            # EPA levels, team roster & color palettes
-├── 📄 App.tsx                 # Root router orchestration, navbar & splash guard
-├── 📄 index.tsx               # Client entry point mounting to DOM root
-│
-├── 📂 components/             # Reusable UI Atoms & Telemetry Modules
-│   ├── 📄 BackButton.tsx      # Cinematic glass back navigation button
-│   ├── 📄 CityHealthReport.tsx# Metropolises health scorecard & risk factors
-│   ├── 📄 icons.tsx           # Scalable vector graphics icons for HUD
-│   ├── 📄 IntroSplash.tsx     # Futuristic satellite bootup sequence
-│   ├── 📄 LoadingSpinner.tsx  # Dynamic circular telemetry spinner
-│   ├── 📄 LocationReport.tsx  # Deep audit report with Recharts & facility pins
-│   └── 📄 Navbar.tsx          # Responsive navigation bar with status indicator
-│
-├── 📂 data/                   # Seed Datasets & Geometries
-│   └── 📄 cities.ts           # Global mega-cities coordinates & metadata
-│
-├── 📂 pages/                  # Top-Level Router Views
-│   ├── 📄 HomePage.tsx        # High-impact cinematic landing experience
-│   ├── 📄 Dashboard.tsx       # 4-module command center & AI chat copilot
-│   ├── 📄 GlobePage.tsx       # Fullscreen WebGL 3D Earth exploration engine
-│   └── 📄 AboutPage.tsx       # System vision, infrastructure & team dossier
-│
-└── 📂 services/               # AI & External Data Pipelines
-    └── 📄 geminiService.ts    # Google GenAI SDK (Vision, Chat, Geocode, Audit)
-```
-
----
-
-## ⚡ Rapid Deployment Guide
-
-### Prerequisites
-- **Node.js**: `v20.0.0` or higher (or **Bun** `v1.1+`)
-- **Google Gemini API Key**: Obtain a key with access to Gemini 3 from [Google AI Studio](https://aistudio.google.com/)
-
-### 1. Clone & Enter the Command Center
-```bash
-git clone https://github.com/your-org/geotrace-ai.git
-cd geotrace-ai
-```
-
-### 2. Configure Environmental Variables
-Create a `.env` file in the project root:
-```env
-# Google AI Studio API Key
-API_KEY=AIzaSyYourGeminiApiKeyHere
-# (Optional Vite-prefixed alias)
-VITE_GEMINI_API_KEY=AIzaSyYourGeminiApiKeyHere
-```
-
-### 3. Install Dependencies
 ```bash
 npm install
-# or with bun:
-bun install
+npm run dev            # http://localhost:3000
 ```
 
-### 4. Ignite the Development Server
 ```bash
-npm run dev
-```
-Open your browser at `http://localhost:3000` (or the port specified in terminal output).
-
-### 5. Compile for Production
-```bash
-npm run build
-npm run preview
+npm test               # Vitest: AQI rules, live-data layer, reports, chat, photo check, feedback, the five functions
+npm run lint           # TypeScript check
+npm run build          # static site in dist/
 ```
 
----
+The models the app needs (about 46 MB) are in the repository. Retraining needs Python 3.12 and about 1.4 GB of raw photos; see [DATASET.md](DATASET.md).
 
-## 🧠 Google GenAI (Gemini 3 Flash Preview) Integration
+## Results
 
-GeoTrace AI leverages `@google/genai` to communicate with Google's state-of-the-art `gemini-3-flash-preview` model:
+All numbers below were measured on 14 December 2026 on an Apple Silicon Mac. Reports: [ml/reports/](ml/reports/).
 
-### 1. Multimodal Pollution Ingestion
-```typescript
-import { GoogleGenAI, Type } from "@google/genai";
+**Photo haze check** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)). Settings chosen on val, test split scored once:
 
-export const analyzeAirQualityImage = async (base64Image: string) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
-    contents: {
-      parts: [
-        { inlineData: { data: base64Image, mimeType: 'image/jpeg' } },
-        { text: "Analyze this image for environmental pollution signs..." }
-      ]
-    },
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          riskScore: { type: Type.NUMBER },
-          pollutant: { type: Type.STRING },
-          recommendation: { type: Type.STRING },
-          insights: { type: Type.ARRAY, items: { type: Type.STRING } }
-        },
-        required: ["riskScore", "pollutant", "recommendation"]
-      }
-    }
-  });
-  return JSON.parse(response.text || '{}');
-};
-```
+| Test set | Photos | Accuracy | Macro-F1 | ROC AUC |
+|---|---|---|---|---|
+| Wikimedia Commons, visible haze vs blue sky | 97 | 90.7% | 0.906 | 0.980 |
+| SAPID, Good vs Moderate or worse (AQI above 50) | 100 | 69.0% | 0.592 | 0.722 |
 
-### 2. Deep Environmental Audit with Google Search Grounding
-```typescript
-export const analyzeLocationByCoordinates = async (
-  lat: number, 
-  lng: number, 
-  language: string, 
-  locationName?: string
-) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const prompt = `Perform DEEP environmental audit for [${lat}, ${lng}]. Use Search grounding.`;
+On SAPID it calls 41% of Good-air photos, 67% of Moderate and 100% of Unhealthy photos hazy. It sees obvious haze well and cannot tell Good from Moderate air, which is why it always shows an estimate and points to the live AQI. Trained on SAPID alone it scored no better than chance on the Commons photos (ROC AUC 0.45).
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
-    contents: prompt,
-    config: {
-      tools: [{ googleSearch: {} }] // Real-time atmospheric grounding
-    }
-  });
-  return extractJSON(response.text);
-};
-```
+**Clean-air chat** ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)). 60 reworded questions (30 val, 30 test) and 15 off-topic ones:
 
----
+| Method | Split | Right note first | Right note in top 3 | Off-topic turned away |
+|---|---|---|---|---|
+| MiniLM embeddings, threshold 0.30 (chosen) | val | 90.0% | 100% | 8/8 |
+| TF-IDF, threshold 0.525 (kept as fallback) | val | 46.7% | 90.0% | 7/8 |
+| MiniLM embeddings, threshold 0.30 | **test, once** | **90.0% (27/30)** | **93.3%** | **6/7** |
 
-## 👥 Command Crew // Team Zencoders
+Routing (safety, live questions, place names, forecasts): 20/20 written cases. A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
 
-<div align="center">
+**Checks:** 42 Vitest tests in 7 files pass (`npm test`), `tsc --noEmit` is clean, `npm run build` succeeds.
 
-| Operator | Call Sign / Role | Contact Frequency | Specialty |
-|:---|:---|:---|:---|
-| **Namburi Rishika** | 🎖️ **Team Lead** | `8988483666` | System Architecture, Project Management & AI Strategy |
-| **Nooka Nikshith** | 🚀 **Team Mate - 1** | `8309065513` | 3D WebGL Spatial Engines & Frontend Orchestration |
-| **Pacha Likhitha Sai** | 🧬 **Team Mate - 2** | `8019759223` | Atmospheric Data Pipeline & Sensor Telemetry |
-| **Ambadasu Amshuman** | ⚡ **Team Mate - 3** | `9391867520` | Generative AI Prompts, Grounding & Safety Systems |
+**In the browser** (production build, headless Chrome, 1440 px and 390 px wide, light and dark system theme; every screen walked):
 
-</div>
+| Step | Time |
+|---|---|
+| Photo check, first photo (loads the 23 MB image model) | 2.0 to 2.7 s |
+| Chat, live answer ("Is it safe to run?") | 0.2 to 0.5 s |
+| Chat, first note answer (loads the 23 MB text model) | 2.1 to 2.4 s |
+| Location report (tap or search) | about 1 s; up to 5 s when the public places service is busy |
+| City snapshot (30 days of hourly data) | 0.3 s |
 
----
+Outside requests seen: only the services listed above (Open-Meteo, Nominatim, Overpass, Esri) plus the iStock video. The original build also loaded the Tailwind CDN, Google Fonts, unpkg and Unsplash, and logged "An API Key must be set when running in a browser" on every screen that used the cloud model; its location report, search, photo check and chat produced nothing without a key. Remaining console messages in the new build: a 502 from the busy public Overpass server (the report then says the places service is busy) and WebGL performance warnings from the software renderer used in the headless test.
 
-## 🔮 Planetary Roadmap
+## Data sources and licences
 
-- [x] **Phase I: Biosphere Foundation**
-  - Interactive 3D Earth Globe with WebGL
-  - Real-time AQI Heatmap visualization
-  - Multimodal optical pollution scan via Gemini 3 Flash
-- [x] **Phase II: Intelligence Integration**
-  - Search-grounded environmental audits
-  - Conversational Atmospheric Copilot
-  - Diurnal AQI predictive charting
-- [ ] **Phase III: Sensor Constellation (Q1 2027)**
-  - Direct ingestion of Sentinel-5P TROPOMI satellite feeds
-  - Integration with ground-based IoT particulate sensors (PurpleAir, OpenAQ)
-  - Crowd-sourced photo-reporting ledger with cryptographic verification
-- [ ] **Phase IV: Autonomous Clean-Air Routing (Q2 2027)**
-  - Dynamic GPX turn-by-turn navigation for smartwatches and cycle computers
-  - Automated HVAC / Smart Home API triggers during localized pollution spikes
+| Source | Used for | Licence |
+|---|---|---|
+| [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api), data from the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) | Current AQI, pollutants, hourly forecast, 30-day history | Data CC BY 4.0 (Open-Meteo; contains modified Copernicus information). The free API is for non-commercial use, up to 10,000 calls a day. |
+| [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api) (GeoNames) | Place search | CC BY 4.0 |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) via [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) and [Overpass](https://overpass-api.de/) | Place names, address search, hospitals, clinics, parks | ODbL, © OpenStreetMap contributors. Nominatim policy: at most 1 request per second, cache results, no bulk use. |
+| [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Zoomed-in globe tiles (as before) and the report picture | Esri terms of use; attribution "Esri, Maxar, Earthstar Geographics" shown on the globe |
+| US EPA, Technical Assistance Document for the AQI (EPA-454/B-24-002, May 2024) | AQI categories, health messages | US government work |
+| WHO global air quality guidelines (2021) | Guideline levels | Cited |
+| [SAPID](https://data.mendeley.com/datasets/j654cspb6r/2) by Ruikuan Zhu, Mendeley Data, DOI 10.17632/j654cspb6r.2 | Photo haze check training and test | CC BY 4.0 |
+| Wikimedia Commons photos from the smog, haze and blue-sky categories | Photo haze check training and test | Per photo: CC BY, CC BY-SA, CC0 or public domain, listed in [ml/data_manifest.json](ml/data_manifest.json) |
+| DINOv2-small (Meta), ONNX export by onnx-community | Image features | Apache-2.0 |
+| all-MiniLM-L6-v2 (sentence-transformers), ONNX export by Xenova | Chat note matching | Apache-2.0 |
+| three-globe example textures (Blue Marble, night sky) | Globe texture and background, now bundled | MIT (three-globe); Blue Marble imagery by NASA |
+| Unsplash photos on the dashboard and about page, now bundled | Decoration | Unsplash License |
 
----
+Versions and checksums: [DATASET.md](DATASET.md) and [ml/data_manifest.json](ml/data_manifest.json).
 
-## 🛡️ Security, Privacy & Eco-Footprint
+## Limitations
 
-- **Privacy-First Processing**: Uploaded images are evaluated in-memory and never permanently stored on external disks without explicit consent.
-- **Client-Side Acceleration**: WebGL computations take place directly on the user's GPU, minimizing heavy server carbon expenditures.
-- **Fast Model Efficiency**: Utilizing `gemini-3-flash-preview` drastically cuts token latency and electrical joules per inference query compared to legacy models.
+- **Live values come from a model, not a sensor next to you.** Copernicus CAMS runs on a grid roughly 10 to 40 km wide. A busy road, a fire or a valley can be worse than shown, and the numbers can differ from your local government station. The app always names the source.
+- **Narrower than a cloud language model.** The location report and city snapshot are built from fixed rules and only cover what the data contains (pollutants, forecast, nearby places). The old cloud model could also mention local news, industry or traffic patterns found by web search (and could also make numbers up). The chat knows 40 notes and live data for one place per message, keeps no conversation context, and cannot discuss other topics.
+- **The photo check is an estimate.** See [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md). Pollution is not always visible, and fog, cloud and sunsets can look like haze.
+- **Public services can be slow or busy.** The free Overpass servers that list nearby hospitals, clinics and parks were overloaded during every browser test on 14 December 2026 (502 errors, or no answer within 5 seconds), so no places list appeared in those runs; the report then says the places service is busy. The rest of the report does not depend on it. A self-hosted Overpass server, or a paid one, would fix this.
+- **Open-Meteo's free API is for non-commercial use.** A commercial launch needs an Open-Meteo plan, or a self-hosted copy of their open-source server.
+- **The home page video** is an iStock preview clip loaded from iStock's servers, as in the original. It carries a Getty Images watermark and is not licensed for redistribution, so it was not bundled. Replace it with a licensed clip before a public launch.
+- **Data stays on one device.** Login, cached reports and photo feedback live in this browser only.
 
----
+## Bugs fixed
 
-## 📜 License
+Only clear bugs were fixed; the layout was not changed.
 
-Distributed under the **MIT License**. See `LICENSE` for further declarations.
+1. **The location report never opened.** The globe saved the result as `{ analysis }` but the report read `.result`, so it showed nothing. It now saves `{ result, imageUrl }`.
+2. **Search errors were never shown.** The message was set but not rendered; it now appears under the search box.
+3. **The 24-hour trend was made up** from the current AQI times fixed multipliers. It is now the real forecast.
+4. **Dashboard numbers were fixed in the page** (forecast values, "Optimal", the advisory). They now come from live data for the last place you looked at.
+5. **Globe dots were random** positions and colours. They are now real cities coloured by their current AQI.
+6. **The report cache never expired.** It now keeps a report for one hour.
+7. **The navbar Contact link opened a blank page** (a `#contact` link under the hash router). It now scrolls to the contact section.
+8. **The dashboard jumped down to the chat when it opened.** It now only scrolls the chat box, and only after a message.
+9. **Signing in was forgotten on reload.** It is now remembered on this device.
+10. **Photo check and chat errors were swallowed.** They now show a plain message.
+11. **Picking the same photo twice did nothing.** The file input is now reset after each pick.
+12. **`/index.css` returned 404** on every page load. Styles are now built with the app.
+13. **An empty hazards list showed an empty box.** It now says nothing is above the WHO guidelines.
+14. **The map tab showed a loading spinner that never stopped.** It is now an "Open the Globe" button.
 
-```
-Copyright (c) 2026 Team Zencoders • GeoTrace AI Division
+## Team Zencoders
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction...
-```
+Namburi Rishika (team lead), Nooka Nikshith, Pacha Likhitha Sai, Ambadasu Amshuman.
 
-<div align="center">
+## License
 
----
-**GEOTRACE AI • SENSING THE PLANET • PRESERVING TOMORROW**
-*Crafted with 💙 by Team Zencoders*
-
-</div>
+MIT.
