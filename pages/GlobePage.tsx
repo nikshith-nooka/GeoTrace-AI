@@ -1,33 +1,30 @@
 
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import Globe from 'react-globe.gl';
-import { analyzeLocationByCoordinates, geocodeLocation, getCityHealthSnapshot } from '../services/geminiService';
+import { analyzeLocationByCoordinates, geocodeLocation, getCityHealthSnapshot, NetworkError } from '../services/geoService';
+import { currentAqiMany } from '../services/airData';
 import type { LocationAnalysisResult, Facility, CityHealthSnapshot } from '../types';
 import { LocationReport } from '../components/LocationReport';
 import { CityHealthReport } from '../components/CityHealthReport';
 import { MagnifyingGlassIcon, CloseIcon } from '../components/icons';
 import { LoadingSpinner } from '../components/LoadingSpinner';
-import { majorCities, City } from '../data/cities';
+import { majorCities, dotCities, City } from '../data/cities';
 import { BackButton } from '../components/BackButton';
 
-// Generate flat heatmap dots
-const genHeatmapData = () => {
-  return [...Array(120).keys()].map(() => ({
-    lat: (Math.random() - 0.5) * 180,
-    lng: (Math.random() - 0.5) * 360,
-    size: 0.4 + Math.random() * 0.4,
-    color: ['#10b981', '#fbbf24', '#f97316', '#ef4444'][Math.floor(Math.random() * 4)]
-  }));
-};
+// Flat dots coloured by the live AQI of world cities (one request, cached for an hour).
+const dotColor = (aqi: number) => (aqi <= 50 ? '#10b981' : aqi <= 100 ? '#fbbf24' : aqi <= 200 ? '#f97316' : '#ef4444');
+const DOTS_KEY = 'geotrace_city_dots';
 
-// Persistent Cache Key
-const CACHE_KEY = 'geotrace_analysis_cache';
+// Persistent cache of reports. Live air data changes, so entries expire after an hour.
+const CACHE_KEY = 'geotrace_analysis_cache_v2';
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const friendly = (err: unknown, fallback: string) => (err instanceof NetworkError ? err.message : fallback);
 
 export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [locationAnalysis, setLocationAnalysis] = useState<{ result: LocationAnalysisResult, imageUrl: string | null } | null>(null);
   const [citySnapshot, setCitySnapshot] = useState<CityHealthSnapshot | null>(null);
   const [analysisType, setAnalysisType] = useState<'location' | 'city' | null>(null);
-  const [heatmapData] = useState(genHeatmapData());
+  const [heatmapData, setHeatmapData] = useState<any[]>([]);
   
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +50,10 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const getCache = useCallback(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY);
-      return cached ? JSON.parse(cached) : {};
+      const all = cached ? JSON.parse(cached) : {};
+      const fresh: Record<string, any> = {};
+      for (const [k, v] of Object.entries<any>(all)) if (v && Date.now() - v.at < CACHE_TTL_MS) fresh[k] = v.value;
+      return fresh;
     } catch {
       return {};
     }
@@ -61,8 +61,10 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const setCache = useCallback((key: string, value: any) => {
     try {
-      const cache = getCache();
-      cache[key] = value;
+      const raw = localStorage.getItem(CACHE_KEY);
+      const cache = raw ? JSON.parse(raw) : {};
+      for (const k of Object.keys(cache)) if (!cache[k] || Date.now() - cache[k].at >= CACHE_TTL_MS) delete cache[k];
+      cache[key] = { at: Date.now(), value };
       localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
     } catch (e) {
       console.warn("Cache storage full or unavailable");
@@ -81,6 +83,21 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const toDots = (aqis: (number | null)[]) => dotCities.flatMap((c, i) => {
+      const aqi = aqis[i];
+      return aqi == null ? [] : [{ lat: c.lat, lng: c.lng, size: 0.5, color: dotColor(aqi) }];
+    });
+    try {
+      const hit = JSON.parse(localStorage.getItem(DOTS_KEY) || 'null');
+      if (hit && Date.now() - hit.at < CACHE_TTL_MS) { setHeatmapData(toDots(hit.aqis)); return; }
+    } catch { /* ignore */ }
+    currentAqiMany(dotCities).then(aqis => {
+      setHeatmapData(toDots(aqis));
+      try { localStorage.setItem(DOTS_KEY, JSON.stringify({ at: Date.now(), aqis })); } catch { /* ignore */ }
+    }).catch(() => { /* offline: the globe still works without the dots */ });
   }, []);
 
   useEffect(() => {
@@ -110,7 +127,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const cacheKey = `loc_${lat.toFixed(2)}_${lng.toFixed(2)}`;
     setClickedCoords({ lat, lng });
     setAnalysisType('location');
-    openPanel(locationName || 'Analyzing...');
+    openPanel(locationName || 'Loading...');
 
     const cache = getCache();
     if (cache[cacheKey]) {
@@ -121,12 +138,14 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
     
     try {
-      const result = await analyzeLocationByCoordinates(lat, lng, language, locationName);
-      setCache(cacheKey, result);
-      setLocationAnalysis(result);
-      setPanelTitle(result.analysis.locationName);
+      const { analysis, imageUrl } = await analyzeLocationByCoordinates(lat, lng, language, locationName);
+      // The panel reads { result, imageUrl }; the old code stored { analysis, imageUrl }, so the report never showed.
+      const entry = { result: analysis, imageUrl };
+      setCache(cacheKey, entry);
+      setLocationAnalysis(entry);
+      setPanelTitle(analysis.locationName);
     } catch (err) {
-      setError("Intelligence recalibrating. Kindly attempt another trace.");
+      setError(friendly(err, "Sorry, we could not load the air quality for this spot. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -155,7 +174,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         setCache(cacheKey, snapshot);
         setCitySnapshot(snapshot);
     } catch (err) {
-        setError("Urban sensors temporarily disconnected.");
+        setError(friendly(err, "Sorry, we could not load this city's report. Please try again."));
     } finally {
         setIsLoading(false);
     }
@@ -174,7 +193,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         const { lat, lng, foundLocationName } = await geocodeLocation(searchQuery);
         startLocationAnalysis(lat, lng, foundLocationName);
     } catch (err) {
-        setSearchError("Location unreachable.");
+        setSearchError(friendly(err, "We could not find that place. Try a city name."));
     } finally {
         setIsSearching(false);
     }
@@ -214,11 +233,11 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             ref={globeEl}
             width={globeDimensions.width}
             height={globeDimensions.height}
-            globeImageUrl="//unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
+            globeImageUrl={`${import.meta.env.BASE_URL}img/earth-blue-marble.jpg`}
             globeTileEngineUrl={(x: number, y: number, z: number) => 
                 `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
             }
-            backgroundImageUrl="//unpkg.com/three-globe/example/img/night-sky.png"
+            backgroundImageUrl={`${import.meta.env.BASE_URL}img/night-sky.png`}
             onGlobeClick={handleGlobeClick}
             atmosphereColor="#38bdf8"
             atmosphereAltitude={0.15}
@@ -250,7 +269,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       )}
 
       {/* Optimized Header */}
-      <div className={`absolute top-0 left-0 right-0 p-6 flex justify-center transition-all duration-500 z-50 ${isPanelOpen ? 'opacity-0 -translate-y-full' : 'opacity-100'}`}>
+      <div className={`absolute top-0 left-0 right-0 p-6 flex flex-col items-center transition-all duration-500 z-50 ${isPanelOpen ? 'opacity-0 -translate-y-full' : 'opacity-100'}`}>
         <div className="max-w-[700px] w-full flex items-center gap-4 bg-white/95 backdrop-blur-xl px-5 py-2 rounded-full border border-white shadow-2xl">
           <BackButton onClick={onBack} className="p-2.5 bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100 shadow-none" />
           <div className="h-6 w-px bg-slate-200"></div>
@@ -268,6 +287,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               </button>
           </form>
         </div>
+        {searchError && <p role="alert" className="mt-3 px-5 py-2 rounded-full bg-white/95 text-rose-600 text-[11px] font-bold shadow-xl">{searchError}</p>}
       </div>
 
       {/* Fast Transition Side Panel */}
@@ -281,7 +301,7 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 {isLoading && (
                     <div className="flex flex-col items-center justify-center h-full p-10 text-center gap-5">
                         <LoadingSpinner />
-                        <p className="text-[9px] text-slate-400 font-black uppercase tracking-[0.2em]">Tracing Atmospheric Data...</p>
+                        <p className="text-[9px] text-slate-400 font-black uppercase tracking-[0.2em]">Getting live air data...</p>
                     </div>
                 )}
                 {error && <div className="m-6 p-5 bg-rose-50 text-rose-600 rounded-xl border border-rose-100 font-bold text-xs">{error}</div>}
@@ -298,11 +318,14 @@ export const GlobePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </div>
       </div>
 
+      {/* Data credits (required by the imagery and data licences) */}
+      <p className="absolute bottom-1 right-3 z-10 text-[8px] text-white/40 pointer-events-none">Imagery © Esri, Maxar, Earthstar Geographics · Air data: Copernicus CAMS via Open-Meteo · Places © OpenStreetMap contributors</p>
+
       {/* Compact Hint */}
       <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 transition-all duration-500 z-10 ${isPanelOpen ? 'opacity-0 scale-90' : 'opacity-100 scale-100'}`}>
           <div className="bg-white/90 backdrop-blur-lg py-2 px-6 rounded-full border border-white shadow-xl flex items-center gap-2.5">
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
-              <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Select a coordinate to begin environmental audit</p>
+              <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Tap anywhere on the globe or a city name to see its air</p>
           </div>
       </div>
     </div>
