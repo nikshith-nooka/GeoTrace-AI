@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { accountDetails, deleteMyData, exportMyData, signOut, useSession } from '../services/accounts';
-import { saveProfile, SENSITIVITIES, useProfile, type Sensitivity } from '../services/profile';
+import { accountDetails, deleteMyData, exportMyData, myDataSummary, signOut, useSession } from '../services/accounts';
+import { ACTIVITIES, ALERT_LEVELS, saveProfile, SENSITIVITIES, useProfile, type Activity, type Sensitivity } from '../services/profile';
+import { notifyPermission } from '../services/notify';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { PageHeader } from '../components/ui';
 import { DownloadIcon, LogOutIcon, PinIcon, TrashIcon } from '../components/icons';
@@ -15,7 +16,9 @@ const ProfilePage: React.FC = () => {
   const toast = useToast();
   const [details, setDetails] = useState<{ email: string; name: string; createdAt: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof myDataSummary>> | null>(null);
   useEffect(() => { accountDetails().then(setDetails); }, [session]);
+  useEffect(() => { if (session) myDataSummary().then(setSummary).catch(() => setSummary(null)); }, [session, profile]);
 
   const toggle = (id: Sensitivity) => saveProfile({ sensitivities: profile.sensitivities.includes(id) ? profile.sensitivities.filter(s => s !== id) : [...profile.sensitivities, id] });
   const download = async () => {
@@ -49,16 +52,44 @@ const ProfilePage: React.FC = () => {
             ))}
           </fieldset>
         </section>
+        <section aria-labelledby="act-h" className="panel p-6 lg:col-span-2">
+          <h2 id="act-h" className="h-section mb-1">What do you do outdoors?</h2>
+          <p className="hint mb-3">Optional. Your dashboard briefing then finds the cleanest window for it in today's forecast.</p>
+          <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">Outdoor activity</legend>
+            {[{ id: null, label: 'Nothing in particular' }, ...ACTIVITIES].map(a => (
+              <label key={a.id ?? 'none'} className={`inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border cursor-pointer text-[15px] ${profile.activity === a.id ? 'border-brand bg-brand/5 font-semibold' : 'border-line hover:bg-sunken'}`}>
+                <input type="radio" name="activity" className="accent-[rgb(var(--brand))]" checked={profile.activity === a.id} onChange={() => saveProfile({ activity: a.id as Activity | null })} />{a.label}
+              </label>
+            ))}
+          </fieldset>
+        </section>
       </div>
 
       <section aria-labelledby="data-h" className="mt-6 panel p-6 space-y-3">
         <h2 id="data-h" className="h-section">Your data</h2>
-        <p className="text-muted max-w-prose">Everything GeoTrace keeps about you is in this browser: {guest ? 'guest' : 'account'} details, settings, saved places and recent places. Nothing is sent to a server. Live air requests send only the coordinates of the place you look at.</p>
+        <p className="text-muted max-w-prose">Everything GeoTrace keeps is in this browser. Nothing is sent to a server. Live air requests send only the coordinates or the name of the place you look at; map services also see this site's address, never yours.</p>
+        {summary && (
+          <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-2.5 text-[15px] max-w-3xl">
+            <Row k="Account">{summary.account ? `${summary.account.name}, ${summary.account.email} (password stored only as a salted hash)` : 'Guest on this device'}</Row>
+            <Row k="Home place">{profile.homeCity?.name ?? 'Not set'}</Row>
+            <Row k="Extra care for">{profile.sensitivities.length ? profile.sensitivities.map(id => SENSITIVITIES.find(s => s.id === id)!.label).join('; ') : 'None chosen'}</Row>
+            <Row k="Outdoors">{ACTIVITIES.find(a => a.id === profile.activity)?.label ?? 'Not set'}</Row>
+            <Row k="Alert level">{ALERT_LEVELS.find(a => a.aqi === profile.alertAt)?.label} (AQI {profile.alertAt}){summary.placeAlerts ? `; ${summary.placeAlerts} place${summary.placeAlerts > 1 ? 's have their' : ' has its'} own` : ''}</Row>
+            <Row k="Notifications">{profile.notify ? `On while the app is open (browser permission: ${notifyPermission()})` : 'Off'}{summary.alertsSent ? `; ${summary.alertsSent} alert${summary.alertsSent > 1 ? 's' : ''} sent in the last two days` : ''}</Row>
+            <Row k="Units and look">{profile.distance === 'km' ? 'Kilometres' : 'Miles'}, {profile.clock === '24h' ? '24-hour' : '12-hour'} clock, {profile.theme === 'system' ? 'system' : profile.theme} theme, {profile.mapTheme === 'auto' ? 'matching' : profile.mapTheme} globe</Row>
+            <Row k="Saved places">{summary.saved}{summary.saved ? ` (${summary.customNames} with your own name, ${summary.notes} with a note)` : ''}</Row>
+            <Row k="Recent places">{summary.history} (the last 20 you opened)</Row>
+            <Row k="Last place looked at">{summary.lastPlace?.name ?? 'None'} (the chat's default place)</Row>
+            <Row k="Photo check feedback">{summary.photoFeedback} answer{summary.photoFeedback === 1 ? '' : 's'}, kept for this device (image features, not photos)</Row>
+            <Row k="Saved air and map answers">{summary.cache.entries} copies of public data, about {summary.cache.kb} kB, to load faster and work offline</Row>
+          </dl>
+        )}
+        <p className="hint max-w-prose">Download gives you all of this as a file. {guest ? 'Clearing' : 'Deleting'} removes all of it from this browser, including this device's photo feedback and saved answers.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={download} className="btn btn-secondary"><DownloadIcon className="w-4 h-4" />Download my data</button>
           {!confirm ? <button onClick={() => setConfirm(true)} className="btn btn-secondary text-danger"><TrashIcon className="w-4 h-4" />{guest ? 'Clear guest data' : 'Delete my account'}</button> : (
             <span className="flex flex-wrap items-center gap-2" role="alert">
-              <span className="font-semibold">{guest ? 'Clear guest places and settings?' : 'Delete your account, places and settings?'} This cannot be undone.</span>
+              <span className="font-semibold">{guest ? 'Clear guest places, settings and everything listed above?' : 'Delete your account and everything listed above?'} This cannot be undone.</span>
               <button onClick={async () => { await deleteMyData(); navigate('/'); }} className="btn btn-primary bg-danger">Yes, delete</button>
               <button onClick={() => setConfirm(false)} className="btn btn-ghost">Keep it</button>
             </span>
@@ -68,5 +99,9 @@ const ProfilePage: React.FC = () => {
     </>
   );
 };
+
+const Row: React.FC<{ k: string; children: React.ReactNode }> = ({ k, children }) => (
+  <div className="border-t border-line pt-2"><dt className="text-sm text-muted">{k}</dt><dd>{children}</dd></div>
+);
 
 export default ProfilePage;
