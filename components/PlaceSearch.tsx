@@ -15,7 +15,7 @@ type Suggestion = Place & { from: 'saved' | 'recent' | 'city' | 'search' };
  * highlighted suggestion runs the full search (coordinates, place names, then Nominatim for addresses).
  * "Use my location" asks the browser for your position only when pressed.
  */
-export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: string; autoFocus?: boolean; locate?: boolean; compact?: boolean }> = ({ onPick, placeholder = 'Search a city, address or coordinates', autoFocus, locate = true, compact }) => {
+export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: string; autoFocus?: boolean; locate?: boolean; compact?: boolean; recentWhenEmpty?: boolean }> = ({ onPick, placeholder = 'Search a city, address or coordinates', autoFocus, locate = true, compact, recentWhenEmpty = true }) => {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: s
       const local: Suggestion[] = text
         ? [...saved.map(p => ({ ...p, from: 'saved' as const })), ...recent.map(p => ({ ...p, from: 'recent' as const })),
           ...dotCities.map(c => ({ name: `${c.name}, ${c.country}`, lat: c.lat, lng: c.lng, from: 'city' as const }))].filter(p => p.name.toLowerCase().includes(text))
-        : recent.slice(0, 5).map(p => ({ ...p, from: 'recent' as const }));
+        : recentWhenEmpty ? recent.slice(0, 5).map(p => ({ ...p, from: 'recent' as const })) : [];
       if (n !== seq.current) return;
       setItems(dedupe(local).slice(0, 8));
       if (text.length < 2) return;
@@ -47,7 +47,7 @@ export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: s
       }, 350);
     })();
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, recentWhenEmpty]);
 
   const pick = (p: Place) => { setOpen(false); setQ(''); setError(''); onPick({ name: p.name, lat: p.lat, lng: p.lng }); };
 
