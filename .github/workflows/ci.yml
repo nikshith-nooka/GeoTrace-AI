@@ -23,6 +23,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        env:
+          # onnxruntime-node downloads CUDA binaries on linux/x64 by default; the tests use the bundled CPU build.
+          ONNXRUNTIME_NODE_INSTALL: skip
       - name: Type check
         run: npx tsc --noEmit
       - name: Unit tests
