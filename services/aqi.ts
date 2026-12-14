@@ -7,20 +7,20 @@
 
 export type AqiCategory = 'Good' | 'Moderate' | 'Unhealthy for Sensitive Groups' | 'Unhealthy' | 'Very Unhealthy' | 'Hazardous';
 
-interface Band { max: number; name: AqiCategory; meaning: string; advice: string }
+interface Band { max: number; name: AqiCategory; color: string; meaning: string; advice: string }
 
 export const BANDS: Band[] = [
-  { max: 50, name: 'Good', meaning: 'Air quality is satisfactory, and air pollution poses little or no risk.',
+  { max: 50, name: 'Good', color: '#00e400', meaning: 'Air quality is satisfactory, and air pollution poses little or no risk.',
     advice: 'It is a good day to be active outside.' },
-  { max: 100, name: 'Moderate', meaning: 'Air quality is acceptable, but there may be a risk for people who are unusually sensitive to air pollution.',
+  { max: 100, name: 'Moderate', color: '#ffff00', meaning: 'Air quality is acceptable, but there may be a risk for people who are unusually sensitive to air pollution.',
     advice: 'Unusually sensitive people should consider reducing long or intense outdoor activity.' },
-  { max: 150, name: 'Unhealthy for Sensitive Groups', meaning: 'People in sensitive groups may feel health effects. Most people are less likely to be affected.',
+  { max: 150, name: 'Unhealthy for Sensitive Groups', color: '#ff7e00', meaning: 'People in sensitive groups may feel health effects. Most people are less likely to be affected.',
     advice: 'People with heart or lung conditions, older adults, children, teens and people who exercise outdoors should make long or intense outdoor activity shorter and less intense, and take more breaks.' },
-  { max: 200, name: 'Unhealthy', meaning: 'Some people may feel health effects, and people in sensitive groups may feel more serious effects.',
+  { max: 200, name: 'Unhealthy', color: '#ff0000', meaning: 'Some people may feel health effects, and people in sensitive groups may feel more serious effects.',
     advice: 'Everyone should cut back on long or intense outdoor activity. Sensitive groups should avoid it and move activities indoors or reschedule.' },
-  { max: 300, name: 'Very Unhealthy', meaning: 'Health alert: the risk of health effects is higher for everyone.',
+  { max: 300, name: 'Very Unhealthy', color: '#8f3f97', meaning: 'Health alert: the risk of health effects is higher for everyone.',
     advice: 'Everyone should avoid long or intense outdoor activity. Sensitive groups should avoid all outdoor physical activity.' },
-  { max: Infinity, name: 'Hazardous', meaning: 'Health warning of emergency conditions: everyone is more likely to be affected.',
+  { max: Infinity, name: 'Hazardous', color: '#7e0023', meaning: 'Health warning of emergency conditions: everyone is more likely to be affected.',
     advice: 'Everyone should avoid all outdoor physical activity and stay indoors with windows closed if possible.' },
 ];
 
@@ -29,6 +29,9 @@ export function band(aqi: number): Band {
 }
 
 export const category = (aqi: number): AqiCategory => band(aqi).name;
+
+/** The official EPA colour for the AQI's category (green, yellow, orange, red, purple, maroon). */
+export const aqiColor = (aqi: number) => band(aqi).color;
 
 /** Index 0 (Good) to 5 (Hazardous). */
 export const level = (aqi: number) => BANDS.indexOf(band(aqi));
