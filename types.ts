@@ -44,7 +44,9 @@ export interface LocationAnalysisResult {
   recommendation: string; // Used for "Overall Assessment" text
   hazards: Hazard[];
   facilities: Facility[];
+  facilitiesUnavailable?: boolean; // the places service could not be reached
   locationImageUrl?: string;
+  forecast?: { hour: string; val: number }[]; // next 24 h from the live forecast (Now, +6h ... +24h)
 }
 
 export interface CityHealthSnapshot {
