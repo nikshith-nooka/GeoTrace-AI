@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
+import { suggestPlaces, fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
 import sydney from './fixtures/air-sydney.json';
 
 const respond = (body: unknown, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }) as Response);
@@ -68,6 +68,20 @@ describe('place names and search', () => {
     expect(await searchPlace('Eiffel Tower')).toEqual({ lat: 48.8584, lng: 2.2945, foundLocationName: 'Eiffel Tower, Avenue Gustave Eiffel, Paris' });
     expect(String(f.mock.calls[0][0])).toContain('geocoding-api.open-meteo.com');
     expect(String(f.mock.calls[1][0])).toContain('nominatim.openstreetmap.org');
+  });
+});
+
+describe('search suggestions', () => {
+  it('asks Open-Meteo for 5 names, never Nominatim, and caches each query', async () => {
+    const f = respond({ results: [{ name: 'Paris', latitude: 48.85, longitude: 2.35, admin1: 'Île-de-France', country: 'France' }] });
+    vi.stubGlobal('fetch', f);
+    expect(await suggestPlaces('Par')).toEqual([{ name: 'Paris, Île-de-France, France', lat: 48.85, lng: 2.35 }]);
+    expect(await suggestPlaces(' par ')).toHaveLength(1);
+    expect(f).toHaveBeenCalledTimes(1);
+    const url = new URL(String((f.mock.calls[0] as unknown[])[0]));
+    expect(url.hostname).toBe('geocoding-api.open-meteo.com');
+    expect(url.searchParams.get('count')).toBe('5');
+    expect(await suggestPlaces('p')).toEqual([]);
   });
 });
 
