@@ -1,0 +1,54 @@
+{
+ "label": "after",
+ "date": "2026-12-14",
+ "questions": 60,
+ "dev": {
+  "notes": 25,
+  "top1": 0.96,
+  "top3": 1,
+  "end_to_end": 0.96,
+  "routing": "5/5",
+  "overall": 0.967,
+  "misses": [
+   {
+    "q": "what does an aqi of 60 mean",
+    "want": "moderate",
+    "kind": "note",
+    "routed": "notes",
+    "got": "aqi",
+    "score": 0.701,
+    "answered": true,
+    "rank": 2,
+    "ok": false
+   }
+  ]
+ },
+ "test": {
+  "notes": 26,
+  "top1": 1,
+  "top3": 1,
+  "end_to_end": 0.962,
+  "routing": "3/4",
+  "overall": 0.933,
+  "misses": [
+   {
+    "q": "is it ok to go for a jog in delhi today",
+    "want": "live",
+    "kind": "route",
+    "got": "notes",
+    "ok": false
+   },
+   {
+    "q": "what is the who limit",
+    "want": "who",
+    "kind": "note",
+    "routed": "notes",
+    "got": "who",
+    "score": 0.281,
+    "answered": false,
+    "rank": 1,
+    "ok": false
+   }
+  ]
+ }
+}
