@@ -17,12 +17,11 @@ const HomePage: React.FC<HomePageProps> = ({ onExplore, onLogin }) => {
           muted
           loop
           playsInline
+          poster={`${import.meta.env.BASE_URL}video/temelin.jpg`}
           className="absolute inset-0 w-full h-full object-cover opacity-60 scale-105 blur-[1px]"
         >
-          <source 
-            src="https://media.istockphoto.com/id/2154816569/video/power-plant-exhaust-chimney.mp4?s=mp4-640x640-is&k=20&c=_t9P-7EMjYWYmm_FFFkBFp0Y1yjnfM5yp-raKq2qPTo=" 
-            type="video/mp4" 
-          />
+          <source src={`${import.meta.env.BASE_URL}video/temelin.webm`} type="video/webm" />
+          <source src={`${import.meta.env.BASE_URL}video/temelin.mov`} type="video/quicktime" />
         </video>
         <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/30 to-black"></div>
         <div className="absolute inset-0 backdrop-blur-[1px]"></div>
