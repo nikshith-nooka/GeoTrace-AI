@@ -223,16 +223,21 @@ const overpassToPlaces = (r: OverpassRes): OsmPlace[] => (r.elements ?? []).flat
   return [{ name: e.tags['name:en'] || e.tags.name, kind, lat: p.lat, lng: p.lon } as OsmPlace];
 });
 
-/** Last resort: Nominatim's search, limited to a box about 11 km across. Two requests, queued at 1 per second. */
+/** Last resort: Nominatim's search, limited to a box about 11 km across. Two requests, queued at 1 per second; what one of them finds is kept if the other fails. */
 async function nominatimPlaces(lat: number, lng: number): Promise<OsmPlace[]> {
   const dLat = 0.05, dLng = 0.05 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
   const box = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map(v => v.toFixed(4)).join(',');
   type Hit = { name?: string; category?: string; type?: string; lat: string; lon: string };
   const out: OsmPlace[] = [];
+  let answered = 0, lastError: unknown;
   for (const [word, kind, category] of [['hospital', 'Hospital', 'amenity'], ['park', 'Park', 'leisure']] as const) {
-    const hits = await nominatim<Hit[]>(`search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${word}`);
-    for (const h of hits) if (h.name && h.category === category && h.type === word) out.push({ name: h.name, kind, lat: +h.lat, lng: +h.lon });
+    try {
+      const hits = await nominatim<Hit[]>(`search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${word}`);
+      for (const h of hits) if (h.name && h.category === category && h.type === word) out.push({ name: h.name, kind, lat: +h.lat, lng: +h.lon });
+      answered++;
+    } catch (e) { lastError = e; } // keep the hospitals if only the parks search times out (seen in docs/reports/places.json)
   }
+  if (!answered) throw lastError;
   return out;
 }
 
