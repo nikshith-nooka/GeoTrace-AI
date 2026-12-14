@@ -5,8 +5,10 @@
 //   Stale-if-error: when the network fails, an answer up to `maxStale` old is returned marked `stale`, so the
 //          screen can say "Updated 2 h ago" and offer a retry. Nothing is ever made up: no saved answer, no data.
 //   In flight: identical requests made at the same time share one network call.
-// Answers are kept in localStorage (key prefix geotrace_http:) so they survive a reload and work offline.
-// Each value is stored as "<saved at> <expires at>\n<json>", so old entries can be removed without parsing them.
+// Answers are kept in IndexedDB (the `http` table in db.ts), so the last data survives a reload and works offline.
+// All saved answers are read into memory once at start-up; after that reads are instant and writes go to both.
+// While offline, every saved answer that is not too old is returned marked `stale`, so the screen says how old it is.
+import { db, type HttpRow } from './db';
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
@@ -23,56 +25,64 @@ export const POLICIES = {
 
 export interface Result<T> { data: T; at: number; stale: boolean; fromCache: boolean }
 
-const PREFIX = 'geotrace_http:';
+const PREFIX = 'geotrace_http:'; // where earlier versions kept answers, in localStorage
 const LEGACY = /^geotrace_(reports_v3|places_|place_|search_|city_dots)/;
-type Entry = { at: number; data: unknown };
 
-const parsed = new Map<string, { raw: string | null; entry: Entry }>(); // avoids parsing the same JSON twice
+const mem = new Map<string, HttpRow>();
 const inflight = new Map<string, Promise<Result<unknown>>>();
+let writes: Promise<unknown> = Promise.resolve();
 
 const storage = (): Storage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
 const keys = (s: Storage) => { const out: string[] = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k) out.push(k); } return out; };
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+const save = (job: () => Promise<unknown>) => { writes = writes.then(job).catch(() => { /* IndexedDB blocked or full: memory only */ }); };
 
-function read(key: string): Entry | null {
+/** Moves answers older versions kept in localStorage ("<saved at> <expires at>\n<json>") into IndexedDB. */
+function moveLegacy(now: number): HttpRow[] {
   const s = storage();
-  let raw: string | null = null;
-  try { raw = s?.getItem(PREFIX + key) ?? null; } catch { /* blocked */ }
-  const mem = parsed.get(key);
-  if (mem && mem.raw === raw) return mem.entry; // raw null with a memory entry: storage was full, keep it for this visit
-  if (!raw) { parsed.delete(key); return null; }
-  try {
-    const nl = raw.indexOf('\n');
-    const entry = { at: Number(raw.slice(0, raw.indexOf(' '))), data: JSON.parse(raw.slice(nl + 1)) };
-    parsed.set(key, { raw, entry });
-    return entry;
-  } catch { return null; }
-}
-
-function write(key: string, entry: Entry, policy: Policy) {
-  const expires = entry.at + Math.max(policy.ttl + (policy.swr ?? 0), policy.maxStale ?? 0);
-  const raw = `${entry.at} ${expires}\n${JSON.stringify(entry.data)}`;
-  const s = storage();
-  try { s?.setItem(PREFIX + key, raw); parsed.set(key, { raw, entry }); return; } catch { /* full: make room below */ }
-  if (s) {
-    prune(true);
-    try { s.setItem(PREFIX + key, raw); parsed.set(key, { raw, entry }); return; } catch { /* still full */ }
-  }
-  parsed.set(key, { raw: null, entry }); // memory only for this visit
-}
-
-/** Removes expired answers and the caches older versions of the app kept. With `hard`, also the oldest half. */
-export function prune(hard = false) {
-  const s = storage();
-  if (!s) return;
-  const now = Date.now();
-  const mine: { k: string; at: number }[] = [];
+  const rows: HttpRow[] = [];
+  if (!s) return rows;
   for (const k of keys(s)) {
-    if (LEGACY.test(k)) { s.removeItem(k); continue; }
+    if (!k.startsWith(PREFIX) && !LEGACY.test(k)) continue;
+    const raw = s.getItem(k) ?? '';
+    s.removeItem(k);
     if (!k.startsWith(PREFIX)) continue;
-    const head = (s.getItem(k) ?? '').slice(0, 40).split('\n')[0].split(' ').map(Number);
-    if (!(head[1] > now)) s.removeItem(k); else mine.push({ k, at: head[0] });
+    const [at, expires] = raw.slice(0, raw.indexOf('\n')).split(' ').map(Number);
+    try { if (expires > now) rows.push({ key: k.slice(PREFIX.length), at, expires, size: raw.length, data: JSON.parse(raw.slice(raw.indexOf('\n') + 1)) }); } catch { /* unreadable: dropped */ }
   }
-  if (hard) mine.sort((a, b) => a.at - b.at).slice(0, Math.ceil(mine.length / 2)).forEach(e => s.removeItem(e.k));
+  return rows;
+}
+
+/** Reads every saved answer that has not expired into memory (once, at start-up). */
+const ready: Promise<void> = (async () => {
+  const now = Date.now();
+  try {
+    const old = moveLegacy(now);
+    if (old.length) await db.http.bulkPut(old);
+    for (const r of await db.http.where('expires').above(now).toArray()) if (!mem.has(r.key)) mem.set(r.key, r);
+    await db.http.where('expires').belowOrEqual(now).delete();
+  } catch { /* IndexedDB blocked: answers are kept in memory for this visit */ }
+})();
+
+/** Resolves when every answer saved so far has reached IndexedDB (for tests). */
+export const persisted = () => ready.then(() => writes);
+
+const read = (key: string) => mem.get(key) ?? null;
+
+function write(key: string, at: number, data: unknown, policy: Policy) {
+  const json = JSON.stringify(data);
+  const row: HttpRow = { key, at, expires: at + Math.max(policy.ttl + (policy.swr ?? 0), policy.maxStale ?? 0), size: json.length, data };
+  mem.set(key, row);
+  save(() => db.http.put(row));
+}
+
+/** Removes expired answers and the caches older versions of the app kept. */
+export function prune() {
+  const now = Date.now();
+  for (const [k, r] of mem) if (r.expires <= now) mem.delete(k);
+  const s = storage();
+  if (s) for (const k of keys(s)) if (k.startsWith(PREFIX) || LEGACY.test(k)) s.removeItem(k);
+  save(() => db.http.where('expires').belowOrEqual(now).delete());
 }
 
 /** The saved answer if it is still fresh (no request is made), else null. */
@@ -86,7 +96,7 @@ function revalidate<T>(key: string, policy: Policy, load: () => Promise<T>): Pro
   if (!p) {
     p = load().then(data => {
       const at = Date.now();
-      write(key, { at, data }, policy);
+      write(key, at, data, policy);
       return { data, at, stale: false, fromCache: false };
     }).finally(() => inflight.delete(key));
     inflight.set(key, p);
@@ -99,8 +109,10 @@ function revalidate<T>(key: string, policy: Policy, load: () => Promise<T>): Pro
  * failure (failures are never cached). `onUpdate` receives the background refresh, if one runs.
  */
 export async function cached<T>(key: string, policy: Policy, load: () => Promise<T>, onUpdate?: (r: Result<T>) => void): Promise<Result<T>> {
+  await ready;
   const hit = read(key);
   const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && offline() && age < Math.max(policy.ttl, policy.maxStale ?? 0)) return { data: hit.data as T, at: hit.at, stale: true, fromCache: true };
   if (hit && age < policy.ttl) return { data: hit.data as T, at: hit.at, stale: false, fromCache: true };
   if (hit && age < policy.ttl + (policy.swr ?? 0)) {
     revalidate(key, policy, load).then(r => onUpdate?.(r), () => { /* keep the saved answer */ });
@@ -116,17 +128,17 @@ export async function cached<T>(key: string, policy: Policy, load: () => Promise
 
 /** Forgets every saved answer (Settings, and when someone deletes their data). */
 export function clearHttpCache() {
-  parsed.clear();
+  mem.clear();
   const s = storage();
   if (s) for (const k of keys(s)) if (k.startsWith(PREFIX) || LEGACY.test(k)) s.removeItem(k);
+  save(() => db.http.clear());
 }
 
 /** How many answers are saved and roughly how much space they take, for "Your data". */
 export function httpCacheStats(): { entries: number; kb: number } {
-  const s = storage();
-  let entries = 0, chars = 0;
-  if (s) for (const k of keys(s)) if (k.startsWith(PREFIX)) { entries++; chars += (s.getItem(k) ?? '').length; }
-  return { entries, kb: Math.round((chars * 2) / 1024) };
+  let chars = 0;
+  for (const r of mem.values()) chars += r.size;
+  return { entries: mem.size, kb: Math.round((chars * 2) / 1024) };
 }
 
 /** "just now", "5 min ago", "2 h ago", "3 days ago". */
@@ -139,4 +151,3 @@ export function timeAgo(at: number, now = Date.now()): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
-try { prune(); } catch { /* storage blocked */ }
