@@ -133,7 +133,7 @@ export type SavedPlace = Place & { id: number; at: string; label?: string; note?
 const toPlace = (r: PlaceRow): SavedPlace => ({ id: r.id!, name: r.name, lat: r.lat, lng: r.lng, at: r.at, label: r.label, note: r.note, alertAt: r.alertAt, order: r.order });
 /** The name to show: the person's own name for the place, or the place name. */
 export const displayName = (p: { name: string; label?: string }) => p.label || p.name;
-const samePlace = (a: Place, b: Place) => Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lng - b.lng) < 0.005;
+const samePlace = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lng - b.lng) < 0.005;
 
 /** The owner's places of one kind: saved ones in the person's order (new ones first), history newest first. */
 export async function listPlaces(kind: PlaceRow['kind']): Promise<SavedPlace[]> {
@@ -144,7 +144,7 @@ export async function listPlaces(kind: PlaceRow['kind']): Promise<SavedPlace[]> 
 }
 
 /** Is this place saved? Returns the saved row, or null. */
-export async function findSaved(p: Place): Promise<SavedPlace | null> {
+export async function findSaved(p: { lat: number; lng: number }): Promise<SavedPlace | null> {
   return (await listPlaces('saved')).find(s => samePlace(s, p)) ?? null;
 }
 
