@@ -1,0 +1,120 @@
+// The clean-air chat, on the device. How a message is answered:
+//   1. Safety first: breathing trouble or chest pain gets the emergency reply; asking for a diagnosis or
+//      medicine advice gets general guidance and "please see a doctor".
+//   2. Greetings, thanks, goodbyes and "today's tip" get short replies.
+//   3. Questions about the air right now ("Is it safe to run in London?") or the best time to go out use live
+//      data for the named place, or the last place looked at on the globe (default New Delhi).
+//   4. Anything else is matched to the closest written note (data/notes.ts) with MiniLM sentence embeddings,
+//      or word TF-IDF if the model cannot load. Below the threshold the reply is a polite "not my area".
+// Method and thresholds were chosen on the validation half of scripts/eval_chat.ts (see MODEL_CARD_CHAT.md).
+import { BYE, EMERGENCY, GREETING, NO_DIAGNOSIS, NOT_SURE, NOTES, THANKS, TIPS, type Note } from '../data/notes';
+import { band, category } from './aqi';
+import { fetchAir, NetworkError } from './airData';
+import { next24, SOURCE_NOTE } from './airReport';
+import { buildIndex, search } from './retrieval';
+import { cosine, embed } from './textModel';
+
+export const NOTE_THRESHOLD = 0.3; // MiniLM cosine, chosen on validation (scripts/eval_chat.ts)
+export const TFIDF_THRESHOLD = 0.525; // best TF-IDF threshold on the same validation half; used only if the model cannot load
+
+const DOCS = NOTES.flatMap(n => n.examples.map(text => ({ note: n, text })));
+let tfidf: ReturnType<typeof buildIndex> | null = null;
+
+export type Intent = 'emergency' | 'diagnosis' | 'greeting' | 'thanks' | 'bye' | 'tip' | 'live' | 'forecast' | 'notes';
+
+const LIVE = /\b(air quality|aqi|pollution level|how('s| is) the air|air (like|today|now|right now)|is the air|safe to (run|jog|walk|cycle|bike|exercise|go out(side)?|play|work out)|(can|should) i (run|jog|walk|cycle|exercise|go out(side)?|play|work out)|smog (today|now|in))\b/;
+const FORECAST = /\b(best time|cleanest (time|hour)|when (should|can|is it (safe|best|good)) |forecast|tomorrow|later today|tonight)\b/;
+
+export function intentOf(message: string): Intent {
+  const m = message.toLowerCase().trim();
+  if (/\b(can'?t|cannot|struggling to|hard to|trouble) breath|\bchest pain|\blips? (are |is |turning )?blue|\b(faint|fainting|passed out|collapse)/.test(m)) return 'emergency';
+  if (/\b(do i have|have i got|am i getting|could i have|diagnos|is (it|this) (asthma|copd|bronchitis|an infection))\b|\b(medicine|medication|meds\b|inhaler dose|dosage|dose\b|prescri|antibiotic|steroid|which (pill|tablet|drug))/.test(m)) return 'diagnosis';
+  if (m.length < 30 && /^(hi|hey|hello|hiya|good (morning|afternoon|evening)|namaste)\b/.test(m)) return 'greeting';
+  if (m.length < 40 && /^(thanks|thank you|thx|ty|cheers|great,? thanks)\b/.test(m)) return 'thanks';
+  if (m.length < 30 && /^(bye|goodbye|see you|good night)\b/.test(m)) return 'bye';
+  if (/\b(health tip|tip (for|of) (the day|today)|today'?s (health )?tip|give me a tip)\b/.test(m)) return 'tip';
+  if (FORECAST.test(m) && !/\bwhat does\b|\bhow (does|do|accurate)\b/.test(m)) return 'forecast';
+  const general = /\b(what is|what does|what are|explain|mean|meaning)\b|\b(when|if|with) (the )?(air|aqi|pollution|smog)\b|\bpolluted\b|\bbad air\b/.test(m);
+  if (LIVE.test(m) && (!general || placeIn(message))) return 'live';
+  return 'notes';
+}
+
+/** "Is it safe to run in New York today?" -> "New York". */
+export function placeIn(message: string): string | null {
+  // Greedy prefix: take the last "in/at/for ..." ("best time for a walk in Chennai" -> "Chennai").
+  const m = message.replace(/[?!.]+$/, '').match(/^.*\b(?:in|at|for|near|around)\s+([A-Za-z][A-Za-z .,'-]{1,50})$/i);
+  if (!m) return null;
+  const place = m[1].replace(/\b(today|now|right now|tonight|tomorrow|this (morning|afternoon|evening|week))\b/gi, '').replace(/[ ,]+$/, '').trim();
+  return place && !/^(the (morning|afternoon|evening)|my area|here|my city)$/i.test(place) ? place : null;
+}
+
+/** The closest notes for a message, best first, with their similarity. */
+export async function retrieve(message: string, method: 'minilm' | 'tfidf' = 'minilm'): Promise<{ note: Note; score: number; threshold: number }[]> {
+  let scores: number[] | null = null;
+  let threshold = NOTE_THRESHOLD;
+  if (method === 'minilm') {
+    try {
+      const [q, ...docs] = await embed([message, ...DOCS.map(d => d.text)]);
+      scores = docs.map(d => cosine(q, d));
+    } catch { /* fall back to TF-IDF below */ }
+  }
+  if (!scores) {
+    tfidf ??= buildIndex(DOCS.map(d => d.text));
+    scores = search(tfidf, message);
+    threshold = TFIDF_THRESHOLD;
+  }
+  const best = new Map<Note, number>();
+  scores.forEach((s, i) => best.set(DOCS[i].note, Math.max(best.get(DOCS[i].note) ?? -1, s)));
+  return [...best].map(([note, score]) => ({ note, score, threshold })).sort((a, b) => b.score - a.score);
+}
+
+async function whereFor(message: string) {
+  const { geocodeLocation, lastPlace } = await import('./geoService');
+  const named = placeIn(message);
+  if (!named) return lastPlace();
+  const g = await geocodeLocation(named);
+  return { name: g.foundLocationName, lat: g.lat, lng: g.lng };
+}
+
+const offlineReply = (e: unknown) =>
+  `${e instanceof NetworkError ? e.message : 'I could not find that place. Try a city name, like "air quality in Mumbai".'} Meanwhile, a general tip: ${TIPS[new Date().getDate() % TIPS.length]}`;
+
+async function liveReply(message: string): Promise<string> {
+  try {
+    const place = await whereFor(message);
+    const air = await fetchAir(place.lat, place.lng);
+    const aqi = Math.round(air.current.us_aqi!);
+    const b = band(aqi);
+    const { best } = next24(air);
+    const later = best.time && best.aqi < aqi ? ` It should be cleaner around ${best.time} (AQI ${best.aqi}).` : '';
+    return `Right now in ${place.name} the US AQI is ${aqi} (${b.name}). ${b.meaning} ${b.advice}${later} ${SOURCE_NOTE}`;
+  } catch (e) {
+    return offlineReply(e);
+  }
+}
+
+async function forecastReply(message: string): Promise<string> {
+  try {
+    const place = await whereFor(message);
+    const air = await fetchAir(place.lat, place.lng);
+    const { best, worst } = next24(air);
+    return `For ${place.name} over the next 24 hours, the cleanest air looks like around ${best.time} (AQI ${best.aqi}, ${category(best.aqi)}) and the worst around ${worst.time} (AQI ${worst.aqi}, ${category(worst.aqi)}). Plan outdoor exercise for the cleaner hours. ${SOURCE_NOTE}`;
+  } catch (e) {
+    return offlineReply(e);
+  }
+}
+
+export async function reply(message: string): Promise<string> {
+  switch (intentOf(message)) {
+    case 'emergency': return EMERGENCY;
+    case 'diagnosis': return NO_DIAGNOSIS;
+    case 'greeting': return GREETING;
+    case 'thanks': return THANKS;
+    case 'bye': return BYE;
+    case 'tip': return `Today's tip: ${TIPS[new Date().getDate() % TIPS.length]}`;
+    case 'live': return liveReply(message);
+    case 'forecast': return forecastReply(message);
+  }
+  const [top] = await retrieve(message);
+  return top.score >= top.threshold ? top.note.answer : NOT_SURE;
+}
