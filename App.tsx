@@ -9,7 +9,8 @@ import IntroSplash from './components/IntroSplash';
 import { GlobePage } from './pages/GlobePage';
 
 const App: React.FC = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Remembered on this device, so reloading the dashboard does not send you back to the home page.
+  const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('geotrace_signed_in') === '1');
   const [showSplash, setShowSplash] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,12 +24,14 @@ const App: React.FC = () => {
 
   const handleLogin = () => {
     setIsLoggedIn(true);
+    localStorage.setItem('geotrace_signed_in', '1');
     navigate('/dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleLogout = () => {
     setIsLoggedIn(false);
+    localStorage.removeItem('geotrace_signed_in');
     navigate('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -70,7 +73,7 @@ const App: React.FC = () => {
                 <span className="brand-font text-2xl font-black tracking-tighter text-white">GEOTRACE AI</span>
               </div>
               <p className="text-white/40 max-w-sm text-sm leading-relaxed">
-                Advancing global atmospheric tracking through cutting-edge artificial intelligence and 3D visualization.
+                Live air quality, forecasts and clean-air tips for anywhere on Earth, on a 3D globe.
               </p>
             </div>
             
@@ -87,14 +90,14 @@ const App: React.FC = () => {
               <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/20">Solutions</h4>
               <div className="flex flex-col gap-4 text-sm text-white/50">
                  <button onClick={() => navigate('/explore')} className="text-left hover:text-sky-400 transition-colors">3D Visualization</button>
-                 <button onClick={() => navigate('/dashboard')} className="text-left hover:text-sky-400 transition-colors">Predictive Analytics</button>
-                 <button onClick={() => navigate('/dashboard')} className="text-left hover:text-sky-400 transition-colors">AQI Scanning</button>
+                 <button onClick={() => navigate('/dashboard')} className="text-left hover:text-sky-400 transition-colors">AQI Forecast</button>
+                 <button onClick={() => navigate('/dashboard')} className="text-left hover:text-sky-400 transition-colors">Photo Haze Check</button>
               </div>
             </div>
           </div>
           
           <div className="max-w-7xl mx-auto pt-16 mt-16 border-t border-white/[0.02] flex flex-col md:flex-row justify-between items-center gap-8 text-[9px] font-black text-white/20 uppercase tracking-[0.2em]">
-            <p>© 2026 GEOTRACE AI • Atmospheric Intelligence Protocol</p>
+            <p>© 2026 GEOTRACE AI • Clean Air For Everyone</p>
             <div className="flex gap-12">
               <a href="#" className="hover:text-white transition-colors">Privacy</a>
               <a href="#" className="hover:text-white transition-colors">Security</a>
