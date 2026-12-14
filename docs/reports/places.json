@@ -1,0 +1,828 @@
+{
+ "date": "2026-12-14T19:07:58.841Z",
+ "summary": {
+  "cities": 20,
+  "loaded": 17,
+  "overpass": 0,
+  "overpass_first_server": 0,
+  "nominatim_fallback": 17,
+  "failed": 3,
+  "with_places": 17,
+  "median_ms": 10275,
+  "requests": 158
+ },
+ "rows": [
+  {
+   "city": "New Delhi",
+   "source": "nominatim",
+   "found": 16,
+   "firstServerOk": false,
+   "ms": 11872,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Mumbai",
+   "source": "nominatim",
+   "found": 19,
+   "firstServerOk": false,
+   "ms": 10275,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Beijing",
+   "source": "failed",
+   "found": 0,
+   "firstServerOk": false,
+   "ms": 22226,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": "AbortError"
+    }
+   ]
+  },
+  {
+   "city": "Tokyo",
+   "source": "nominatim",
+   "found": 18,
+   "firstServerOk": false,
+   "ms": 5427,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Jakarta",
+   "source": "nominatim",
+   "found": 18,
+   "firstServerOk": false,
+   "ms": 5063,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Sydney",
+   "source": "nominatim",
+   "found": 20,
+   "firstServerOk": false,
+   "ms": 5168,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Cairo",
+   "source": "nominatim",
+   "found": 15,
+   "firstServerOk": false,
+   "ms": 5547,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Lagos",
+   "source": "nominatim",
+   "found": 12,
+   "firstServerOk": false,
+   "ms": 5045,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 429
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 429
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Nairobi",
+   "source": "nominatim",
+   "found": 12,
+   "firstServerOk": false,
+   "ms": 17705,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Johannesburg",
+   "source": "nominatim",
+   "found": 17,
+   "firstServerOk": false,
+   "ms": 16982,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "London",
+   "source": "failed",
+   "found": 0,
+   "firstServerOk": false,
+   "ms": 29802,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": "AbortError"
+    }
+   ]
+  },
+  {
+   "city": "Paris",
+   "source": "nominatim",
+   "found": 20,
+   "firstServerOk": false,
+   "ms": 17541,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Berlin",
+   "source": "nominatim",
+   "found": 16,
+   "firstServerOk": false,
+   "ms": 6779,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Moscow",
+   "source": "nominatim",
+   "found": 16,
+   "firstServerOk": false,
+   "ms": 5476,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Istanbul",
+   "source": "nominatim",
+   "found": 14,
+   "firstServerOk": false,
+   "ms": 11753,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "AbortError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "New York",
+   "source": "failed",
+   "found": 0,
+   "firstServerOk": false,
+   "ms": 15871,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 429
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": "AbortError"
+    }
+   ]
+  },
+  {
+   "city": "Mexico City",
+   "source": "nominatim",
+   "found": 18,
+   "firstServerOk": false,
+   "ms": 5346,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": 502
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": 429
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Sao Paulo",
+   "source": "nominatim",
+   "found": 19,
+   "firstServerOk": false,
+   "ms": 12380,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Lima",
+   "source": "nominatim",
+   "found": 13,
+   "firstServerOk": false,
+   "ms": 5294,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  },
+  {
+   "city": "Los Angeles",
+   "source": "nominatim",
+   "found": 20,
+   "firstServerOk": false,
+   "ms": 5301,
+   "calls": [
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "overpass-api.de",
+     "status": "TypeError"
+    },
+    {
+     "host": "overpass.private.coffee",
+     "status": 200
+    },
+    {
+     "host": "overpass.kumi.systems",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    },
+    {
+     "host": "nominatim.openstreetmap.org",
+     "status": 200
+    }
+   ]
+  }
+ ]
+}
