@@ -50,6 +50,8 @@ describe('daily briefing', () => {
     expect(windowAdvice(80, [])).toMatch(/most people/);
     expect(windowAdvice(80, ['asthma'])).toMatch(/affects your group/);
     expect(windowAdvice(160, [])).toMatch(/indoors/);
+    expect(windowAdvice(123, ['asthma'])).toBe('Even the best hours are unhealthy for your group: move it indoors or to another day.');
+    expect(windowAdvice(160, [])).toBe('Even the best hours are unhealthy: move it indoors or to another day.');
   });
   it('builds the sentence from the real forecast', () => {
     const v = flat(90); v[6] = 41; v[7] = 38;
