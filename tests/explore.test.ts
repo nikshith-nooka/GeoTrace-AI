@@ -58,6 +58,14 @@ describe('30-day exploration', () => {
     expect(co.unit).toBe('mg/m³');
     expect(co.value).toBeCloseTo(S.current.carbon_monoxide! / 1000, 1);
   });
+  it('current pollutants have no value, never 0, when the data is probably missing', () => {
+    const air = structuredClone(S);
+    Object.assign(air.current, { pm2_5: 0, pm10: 0, nitrogen_dioxide: 0, ozone: 0 });
+    const rows = currentPollutants(air);
+    expect(rows.map(r => r.name)).toEqual(['PM2.5', 'PM10', 'O₃', 'NO₂', 'SO₂', 'CO']);
+    expect(rows.every(r => r.value === null && r.ratio === null)).toBe(true);
+    expect(currentPollutants(S).every(r => typeof r.value === 'number')).toBe(true);
+  });
   it('always shows a guideline ratio with one decimal', () => {
     expect(timesGuideline(1)).toBe('1.0×');
     expect(timesGuideline(45 / 45)).toBe('1.0×');
