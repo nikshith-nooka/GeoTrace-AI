@@ -21,6 +21,8 @@ const store = new Map<string, string>();
 };
 
 // Saved public-service answers live in memory and IndexedDB: forget them after every test, as localStorage.clear() used to.
+// Circuit breakers are closed again too, so one test's failing services do not affect the next.
 import { afterEach } from 'vitest';
 import { clearHttpCache, persisted } from '../services/http';
-afterEach(async () => { clearHttpCache(); await persisted(); });
+import { resetBreakers } from '../services/airData';
+afterEach(async () => { clearHttpCache(); resetBreakers(); await persisted(); });
