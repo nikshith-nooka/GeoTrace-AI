@@ -3,14 +3,17 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useSession } from '../services/accounts';
 import { AlertWatcher } from './AlertWatcher';
 import { saveProfile, useProfile } from '../services/profile';
-import { BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, GaugeIcon, GlobeIcon, InfoIcon, MenuIcon, MoonIcon, SearchListIcon, SettingsIcon, SunIcon, UserIcon } from './icons';
+import { BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, GaugeIcon, GlobeIcon, InfoIcon, LayersIcon, LeafIcon, ListIcon, MenuIcon, MoonIcon, SearchListIcon, SettingsIcon, SunIcon, UserIcon } from './icons';
 
 export const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: GaugeIcon },
   { to: '/map', label: 'Map', icon: GlobeIcon },
   { to: '/search', label: 'Search', icon: SearchListIcon },
   { to: '/saved', label: 'Saved', icon: BookmarkIcon },
-  { to: '/data', label: 'Data', icon: ChartIcon },
+  { to: '/rankings', label: 'Rankings', icon: ListIcon },
+  { to: '/compare', label: 'Compare', icon: LayersIcon },
+  { to: '/data', label: 'Data and trends', icon: ChartIcon },
+  { to: '/guides', label: 'Pollutant guides', icon: LeafIcon },
   { to: '/photo', label: 'Photo check', icon: CameraIcon },
   { to: '/ask', label: 'Ask', icon: ChatIcon },
 ];
@@ -82,7 +85,7 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
           {NAV.filter(n => MOBILE_TABS.includes(n.to)).map(n => (
             <li key={n.to}><NavLink to={n.to} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon />{n.label}</NavLink></li>
           ))}
-          <li><NavLink to="/more" className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive || ['/data', '/photo', '/ask', '/profile', '/settings', '/about'].includes(pathname) ? 'text-brand' : 'text-muted'}`}><MenuIcon />More</NavLink></li>
+          <li><NavLink to="/more" className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive || (['/rankings', '/compare', '/data', '/photo', '/ask', '/profile', '/settings', '/about'].includes(pathname) || pathname.startsWith('/guides')) ? 'text-brand' : 'text-muted'}`}><MenuIcon />More</NavLink></li>
         </ul>
       </nav>
     </div>
