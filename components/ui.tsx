@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { guideFor } from '../data/guides';
 import { aqiColor, category, level, shortName } from '../services/aqi';
 import { formatHour, HEALTH_NOTE, personalAdvice, type Profile } from '../services/profile';
 import { timeAgo } from '../services/http';
@@ -161,4 +163,16 @@ export const StaleNote: React.FC<{ at?: number; stale?: boolean; onRetry?: () =>
       {onRetry && <button onClick={onRetry} className="btn btn-secondary btn-sm"><RefreshIcon className="w-4 h-4" />Try again</button>}
     </div>
   );
+};
+
+/** A "Things to watch" item: its title, and a link to the guide when it is about one pollutant. */
+export const HazardTitle: React.FC<{ title: string }> = ({ title }) => {
+  const g = guideFor(title.match(/\(([^)]+)\)/)?.[1] ?? title);
+  return <p className="font-semibold">{title}{g && <> <Link to={`/guides/${g.id}`} className="link text-sm font-normal ml-1">About {g.short}</Link></>}</p>;
+};
+
+/** A pollutant name that opens its guide (PM2.5, O₃...). Names without a guide are shown as plain text. */
+export const PollutantLink: React.FC<{ name: string; children?: React.ReactNode; className?: string }> = ({ name, children, className = '' }) => {
+  const g = guideFor(name);
+  return g ? <Link to={`/guides/${g.id}`} className={`link ${className}`} title={`About ${g.name.toLowerCase()} (${g.short})`}>{children ?? name}</Link> : <span className={className}>{children ?? name}</span>;
 };
