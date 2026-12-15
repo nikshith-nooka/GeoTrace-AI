@@ -7,6 +7,7 @@ import { timeAgo } from '../services/http';
 import { aqiColor, category } from '../services/aqi';
 import { categoryCounts, filterWorld, worldRows, type WorldRow } from '../services/explore';
 import { addHistory } from '../services/accounts';
+import { parsePoint } from '../services/discover';
 import { saveProfile, useProfile } from '../services/profile';
 import type { CityHealthSnapshot, Facility, LocationAnalysisResult, Place } from '../types';
 import { dotCities, majorCities, REGIONS, type City, type Region } from '../data/cities';
@@ -125,10 +126,9 @@ const GlobePage: React.FC = () => {
 
   // Deep link: /map?lat=..&lng=..&name=..
   useEffect(() => {
-    const lat = Number(params.get('lat')), lng = Number(params.get('lng'));
-    if (params.has('lat') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-      const name = params.get('name');
-      openLocation({ name: name || '', lat, lng }, !!name);
+    const p = parsePoint(params); // validated and cleaned (services/discover.ts)
+    if (p) {
+      openLocation(p, !!p.name);
       setParams({}, { replace: true });
     }
   }, [params, openLocation, setParams]);
