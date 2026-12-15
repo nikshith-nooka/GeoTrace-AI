@@ -6,7 +6,7 @@ import { currentPollutants, timesGuideline } from '../services/explore';
 import { NetworkError } from '../services/geoService';
 import { alertFor, formatHour, localiseTimes, saveProfile, useProfile } from '../services/profile';
 import { useSession } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HazardTitle, HourBars, PageHeader, PollutantLink, Skeleton, Source, StaleNote, tint } from '../components/ui';
+import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HazardTitle, HourBars, MISSING_TINT, MissingReading, PageHeader, PollutantLink, Skeleton, Source, StaleNote, tint } from '../components/ui';
 import { Briefing } from '../components/Briefing';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { CameraIcon, ChatIcon, GlobeIcon, PinIcon } from '../components/icons';
@@ -30,6 +30,7 @@ const DashboardPage: React.FC = () => {
   const who = session?.kind === 'account' ? `, ${session.name.split(' ')[0]}` : '';
 
   const aqi = air ? Math.round(air.current.us_aqi!) : 0;
+  const gap = air ? modelGap(air.current) : false; // every pollutant 0: no AQI is shown
   const hours = air ? forecastSeries(air, 23, 1) : [];
   const { best, worst } = air ? next24(air) : { best: null, worst: null };
 
@@ -51,23 +52,25 @@ const DashboardPage: React.FC = () => {
       {home && air && (
         <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
           <section aria-labelledby="now-h" className="rounded-card overflow-hidden border border-ink/10">
-            <div className="p-6 sm:p-8 space-y-5" style={{ background: tint(aqi) }}>
+            <div className="p-6 sm:p-8 space-y-5" style={{ background: gap ? MISSING_TINT : tint(aqi) }}>
               <h2 id="now-h" className="font-semibold text-ink/80 flex items-center gap-2"><PinIcon className="w-4 h-4" />{home.name}</h2>
+              {gap ? <MissingReading /> : <>
               <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
                 <p className="font-display text-[6rem] sm:text-[7.5rem] leading-[0.8] font-semibold tabular" aria-label={`US AQI ${aqi}`}>{aqi}</p>
                 <div className="pb-2"><p className="text-sm text-ink/75">US AQI now</p><AqiBadge aqi={aqi} className="text-xl font-semibold" /></div>
               </div>
               <Advice aqi={aqi} profile={profile} />
+              </>}
             </div>
             <div className="bg-surface p-6 sm:p-8 space-y-4">
               <StaleNote at={air.fetchedAt} stale={air.stale} onRetry={load} />
-              <AlertBanner alert={alertFor(aqi, hours, profile.alertAt)} profile={profile} />
+              {!gap && <AlertBanner alert={alertFor(aqi, hours, profile.alertAt)} profile={profile} />}
               <h3 className="h-section">Next 24 hours</h3>
-              <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${home.name}`} />
-              {best && worst && best.time && (
+              {gap ? <p className="text-muted">No forecast is shown while the model's data looks missing.</p> : <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${home.name}`} />}
+              {!gap && best && worst && best.time && (
                 <p className="text-[15px]">Cleanest around <strong>{formatHour(best.time, profile.clock)}</strong> (AQI {best.aqi}); worst around <strong>{formatHour(worst.time, profile.clock)}</strong> (AQI {worst.aqi}).</p>
               )}
-              <Source updated={air.current.time} clock={profile.clock} gap={modelGap(air.current)} />
+              <Source updated={air.current.time} clock={profile.clock} gap={gap} />
             </div>
           </section>
 
