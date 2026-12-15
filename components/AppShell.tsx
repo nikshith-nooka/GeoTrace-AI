@@ -79,7 +79,7 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
       )}
 
       <main id="main" className={bleed ? 'lg:pl-60 h-[100dvh]' : 'lg:pl-60 pb-28 lg:pb-12'}>
-        {bleed ? <div className="relative h-full">{children}</div> : <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-6 lg:pt-10">{children}</div>}
+        <ScreenGuard path={pathname}>{bleed ? <div className="relative h-full">{children}</div> : <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-6 lg:pt-10">{children}</div>}</ScreenGuard>
       </main>
 
       <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]">
@@ -93,3 +93,26 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
     </div>
   );
 };
+
+/**
+ * Never a blank screen: if a screen fails to load (say its code could not be downloaded while offline) or breaks
+ * while drawing, this says so in plain words and offers a reload. Cleared when the route changes.
+ */
+class ScreenGuard extends React.Component<{ children: React.ReactNode; path: string }, { failed: boolean; path: string }> {
+  state = { failed: false, path: this.props.path };
+  static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromProps(p: { path: string }, s: { path: string }) { return p.path !== s.path ? { failed: false, path: p.path } : null; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="max-w-xl mx-auto px-4 pt-16 space-y-4">
+        <h1 className="h-page">This screen could not be shown</h1>
+        <p className="text-muted">{typeof navigator !== 'undefined' && navigator.onLine === false ? 'You seem to be offline, and this screen has not been saved for offline use yet.' : 'Something went wrong while loading it. Your places and settings are safe.'} Reloading usually fixes it.</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => location.reload()} className="btn btn-primary">Reload</button>
+          <Link to="/dashboard" className="btn btn-secondary">Go to Today</Link>
+        </div>
+      </div>
+    );
+  }
+}
