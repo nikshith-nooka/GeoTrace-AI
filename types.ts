@@ -20,7 +20,7 @@ export interface LocationAnalysisResult {
   locationName: string;
   aqi: number;
   status: string;
-  pollutants: { name: string; value: number }[];
+  pollutants: { name: string; value: number | null }[]; // null when the data is probably missing (aqi.modelGap)
   recommendation: string; // Used for "Overall Assessment" text
   hazards: Hazard[];
   facilities: Facility[];
