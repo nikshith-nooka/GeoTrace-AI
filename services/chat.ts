@@ -136,6 +136,20 @@ async function forecastReply(message: string): Promise<string> {
   }
 }
 
+/**
+ * "What does an AQI of 60 mean?": a question about one AQI value goes to the note for its band, because the
+ * sentence matcher sees "AQI" and "mean" and picks the general AQI note. Only for Moderate, Unhealthy and above,
+ * which have their own notes; other values are left to the matcher (the general note covers the whole scale).
+ */
+export function bandNoteFor(message: string): Note | null {
+  const m = message.toLowerCase();
+  const v = m.match(/\baqi (?:is |of |at |reads |level (?:of )?)?(\d{1,3})\b|\b(\d{1,3}) (?:us )?aqi\b/);
+  if (!v || !/\b(mean|means|meaning|what does|what is|is (it|that|this) (bad|ok|okay|safe|good)|should i worry)\b/.test(m)) return null;
+  const aqi = Number(v[1] ?? v[2]);
+  const id = aqi >= 51 && aqi <= 100 ? 'moderate' : aqi >= 151 && aqi <= 200 ? 'unhealthy' : aqi > 200 && aqi <= 500 ? 'hazardous' : null;
+  return id ? NOTES.find(n => n.id === id) ?? null : null;
+}
+
 export async function reply(message: string): Promise<string> {
   switch (intentOf(message)) {
     case 'emergency': return EMERGENCY;
@@ -147,6 +161,8 @@ export async function reply(message: string): Promise<string> {
     case 'live': return liveReply(message);
     case 'forecast': return forecastReply(message);
   }
+  const banded = bandNoteFor(message);
+  if (banded) return banded.answer;
   const [top] = await retrieve(message);
   return top.score >= top.threshold ? top.note.answer : NOT_SURE;
 }
