@@ -13,6 +13,9 @@ describe('the notes vectors shipped with the app', () => {
   });
   it('match what the model works out on the device', async () => {
     const [live] = await embed([file.texts[5]]);
-    expect(cosine(live, file.vectors[5])).toBeGreaterThan(0.999);
+    // int8 kernels differ slightly by CPU (0.9999 on Apple Silicon, 0.994 on the Linux CI runner)
+    expect(cosine(live, file.vectors[5])).toBeGreaterThan(0.99);
+    const nearest = file.vectors.map(v => cosine(live, v)).reduce((best, c, i, all) => (c > all[best] ? i : best), 0);
+    expect(nearest).toBe(5);
   });
 });
