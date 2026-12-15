@@ -4,7 +4,7 @@ import { fetchAir, type AirData } from '../services/airData';
 import { categoryCounts, dailySeries, hourProfile, pollutantSummary } from '../services/explore';
 import { NetworkError } from '../services/geoService';
 import { aqiColor, category } from '../services/aqi';
-import { hourPattern, patternStrength, weekdayPattern } from '../services/discover';
+import { hourPattern, parsePoint, patternStrength, weekdayPattern } from '../services/discover';
 import { formatHour, useProfile } from '../services/profile';
 import type { Place } from '../types';
 import { PlaceSearch } from '../components/PlaceSearch';
@@ -24,8 +24,8 @@ const DataPage: React.FC = () => {
   const profile = useProfile();
   const [params, setParams] = useSearchParams();
   const fromUrl = (): Place | null => {
-    const lat = Number(params.get('lat')), lng = Number(params.get('lng'));
-    return params.has('lat') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { name: params.get('name') || `${lat.toFixed(2)}, ${lng.toFixed(2)}`, lat, lng } : null;
+    const p = parsePoint(params); // validated and cleaned (services/discover.ts)
+    return p ? { ...p, name: p.name || `${p.lat.toFixed(2)}, ${p.lng.toFixed(2)}` } : null;
   };
   const [main, setMain] = useState<Loaded | null>(null);
   const [other, setOther] = useState<Loaded | null>(null);
