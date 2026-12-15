@@ -7,13 +7,14 @@
 // It opens the app at 390 px wide, waits out the intro, visits the main screens, then waits for the service worker
 // and reloads offline. It fails on any console error, uncaught exception, CSP violation, failed same-origin load
 // or HTTP error, and on horizontal overflow. The public services are never contacted: their requests are answered
-// here with a saved Open-Meteo answer (tests/fixtures/air-new-delhi.json, moved to today) and empty results, so the
-// test does not depend on them being up. Set CHROME_PATH to choose the browser. The sandbox is disabled only when
+// here by scripts/stubs.mjs (saved Open-Meteo answers moved to today, and small made-up place lists), so the test
+// does not depend on them being up. Set CHROME_PATH to choose the browser. The sandbox is disabled only when
 // CI is set (GitHub's runners need that).
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { STUBBED, stub } from './stubs.mjs';
 
 const base = new URL(process.argv[2] ?? 'http://localhost:4173/');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,25 +29,8 @@ function findChrome() {
   throw new Error('Chrome not found; set CHROME_PATH');
 }
 
-// ---------- Stubbed public services ----------
-const STUBBED = ['air-quality-api.open-meteo.com', 'geocoding-api.open-meteo.com', 'nominatim.openstreetmap.org',
-  'overpass-api.de', 'overpass.private.coffee', 'overpass.kumi.systems', 'server.arcgisonline.com'];
-const fixture = readFileSync(new URL('../tests/fixtures/air-new-delhi.json', import.meta.url), 'utf8');
-const shift = Math.round((Date.now() - Date.parse(JSON.parse(fixture).current.time + 'Z')) / 864e5) * 864e5;
-const airToday = fixture.replace(/"(\d{4}-\d\d-\d\dT\d\d:\d\d)"/g, (_, t) => `"${new Date(Date.parse(t + 'Z') + shift).toISOString().slice(0, 16)}"`);
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-function stub(url) {
-  const u = new URL(url);
-  const json = body => ({ type: 'application/json', body: Buffer.from(body).toString('base64') });
-  if (u.host === 'server.arcgisonline.com') return { type: 'image/png', body: PNG };
-  if (u.host === 'air-quality-api.open-meteo.com') {
-    const n = (u.searchParams.get('latitude') ?? '').split(',').length;
-    return json(n > 1 ? `[${Array(n).fill(airToday).join(',')}]` : airToday);
-  }
-  if (u.host === 'geocoding-api.open-meteo.com') return json('{"results":[]}');
-  if (u.host === 'nominatim.openstreetmap.org') return json(u.pathname.includes('reverse') ? '{"error":"Unable to geocode"}' : '[]');
-  return json('{"elements":[]}'); // Overpass
-}
+// ---------- Stubbed public services (shared with the end-to-end tests) ----------
+const stubFor = (url, postData) => { const { type, body } = stub(url, postData); return { type, body: body.toString('base64') }; };
 
 // ---------- Chrome and CDP ----------
 const profile = mkdtempSync(join(tmpdir(), 'geotrace-smoke-'));
@@ -105,7 +89,7 @@ handlers.push(async ({ method, params, sessionId }) => {
     }
     case 'Fetch.requestPaused': {
       if (offline) { send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'InternetDisconnected' }, sessionId).catch(() => {}); break; }
-      const { type, body } = stub(params.request.url);
+      const { type, body } = stubFor(params.request.url, params.request.postData);
       send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, body, responseHeaders: [
         { name: 'Content-Type', value: type }, { name: 'Access-Control-Allow-Origin', value: '*' }] }, sessionId).catch(() => {});
       break;
