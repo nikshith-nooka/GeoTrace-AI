@@ -41,11 +41,12 @@ Light and dark themes follow the system unless you pick one. The layout works fr
 
 ## Accounts, privacy and storage
 
-- Accounts are local to this browser (server accounts are planned). Passwords are hashed with PBKDF2-SHA256 (210,000 iterations, random salt) and compared in constant time; signing in with an unknown email takes the same work as a wrong password.
+- **Accounts are local to this browser.** They are not cloud accounts, are not backed up and are **not encrypted**: they keep one person's places apart from another's on a shared browser, but anyone who can open the browser's storage tools can read the data. Passwords are never stored: each account has its own random 16-byte salt and a PBKDF2-SHA256 hash (210,000 iterations), compared in constant time; an unknown email takes the same work as a wrong password. After 3 wrong passwords each try waits 5 s, doubling up to 5 minutes (in memory, so a reload resets it).
 - Saved places, recent places and settings belong to the signed-in account (or the guest) and are never shown to another account in the same browser.
-- Your location is requested only when you press "use my location".
-- Profile has **Your data**: a list of everything kept (account, places with names, notes and alert levels, recent places, searches, photo feedback, saved answers), **Download my data** (JSON, without the password hash) and **Delete my account**, which also clears the scans, the saved air answers and the last place on this device.
-- Live requests send only the coordinates or the name of the place you look at.
+- Your location is requested only when you press "Use my location", is never logged, and goes into a share link only as a place you added.
+- Services get rough coordinates: 2 decimals (about 1 km) for air data, 3 decimals (about 100 m) for place names, nearby places and the satellite picture. [docs/security.md](docs/security.md) lists exactly what each service receives, with the threat model.
+- Profile has **Your data**: a list of everything kept (account, places with names, notes and alert levels, recent places, searches, photo feedback, saved answers), **Download my data** (JSON, without the password hash) and **Delete my account**, which also clears the alert history, the scans, every saved air answer, the last place and (unless you untick it) the cached map pictures on this device.
+- Public services that fail are retried once after a pause; one that fails 3 times in a row is left alone for a minute, with a plain message, while saved answers are still shown. A screen that cannot load shows a message with a reload, never a blank page.
 
 ## The intro animation
 
@@ -157,13 +158,15 @@ A second set of 60 everyday questions labelled with the expected note or route (
 | kept-aside half, before | 96.2% | 96.2% | 80.8% |
 | kept-aside half, after | 100% | 100% | 96.2% |
 
-A second round of general fixes (outdoor plans for a place go to the live answer, "WHO" and "EPA" are spelled out before matching, place names no longer swallow phrases like "a run when...") was measured on the same set ([before](ml/reports/chat_realistic-v23-before.json), [after](ml/reports/chat_realistic-v23-after.json)). The kept-aside half went from 93.3% to 100% right answers overall (routing 3/4 to 4/4); the tuning half stayed at 96.7%. **The kept-aside half has now been seen while tuning**, so it is no longer an unseen test. The one remaining miss: "what does an aqi of 60 mean" gets the general AQI note instead of the Moderate one. The first set above is unchanged (test 90.0% first, 93.3% top 3, 6/7 off-topic, 20/20 routing). A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
+A second round of general fixes (outdoor plans for a place go to the live answer, "WHO" and "EPA" are spelled out before matching, place names no longer swallow phrases like "a run when...") was measured on the same set ([before](ml/reports/chat_realistic-v23-before.json), [after](ml/reports/chat_realistic-v23-after.json)). The kept-aside half went from 93.3% to 100% right answers overall (routing 3/4 to 4/4); the tuning half stayed at 96.7%. **The kept-aside half has now been seen while tuning**, so it is no longer an unseen test. The one remaining miss, "what does an aqi of 60 mean" getting the general AQI note, is fixed in V2.5 by a rule that sends a question about one AQI value to its band's note (51 to 100 Moderate, 151 to 200 Unhealthy, above 200 Hazardous). The first set above is unchanged (test 90.0% first, 93.3% top 3, 6/7 off-topic, 20/20 routing). A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
 
 Photo haze numbers above are from the existing report; the labelled photos are not in the repository (1.3 GB, downloaded by `ml/`), so they were not re-run.
 
-**Checks:** 123 Vitest tests in 16 files pass, `tsc --noEmit` is clean, `npm run build` succeeds, `npm audit --omit=dev` finds 0 vulnerabilities.
+**Checks:** 149 Vitest tests in 19 files pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
 
-**Lighthouse** (production build, mobile and desktop): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
+**Lighthouse** (production build, mobile and desktop, re-checked 15 December 2026): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
+
+**Map start-up** (production build, cold load of `/#/map`, Chrome with Fast 4G throttling): the Earth picture used to finish downloading 1.22 s after the intro ended; it is now fetched during the intro and is ready before it ends, so the globe draws about 0.35 s after the intro. Unthrottled, the globe draws about 0.33 s after the intro in both versions. The 4.5 s intro itself is unchanged.
 
 **Content Security Policy:** set on the production build, zero violations across every screen online and offline. See [docs/security.md](docs/security.md).
 
@@ -189,8 +192,9 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 ## Limitations
 
 - **Model data, not a sensor next to you.** A busy road, a fire or a valley can be worse than shown.
+- **Parts of Europe read 0 for every pollutant** in the model data on 15 December 2026. GeoTrace shows "Data probably missing" for those places (no AQI, advice or forecast) and counts them separately on the map, rankings, search and saved places.
 - **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 and 15 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
-- **Accounts are local.** Clearing the browser removes them; there is no sync between devices yet.
+- **Accounts are local and not encrypted.** Clearing the browser removes them; there is no sync between devices and no password reset.
 - **The photo check is an estimate** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)); fog, cloud and sunsets can look like haze.
 - **The chat** knows 40 notes and live data for one place per message ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)).
 - **The intro splash plays for 4.5 seconds** on the welcome page, as in the original design.
