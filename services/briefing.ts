@@ -3,7 +3,7 @@
 // Pure functions, no network. Missing hours are skipped, never filled in; if the forecast has too few hours, the
 // answer is null and the screen says so.
 import { level } from './aqi';
-import { ACTIVITIES, formatHour, type Activity, type Profile, type Sensitivity } from './profile';
+import { ACTIVITIES, formatHour, type Profile, type Sensitivity } from './profile';
 
 /** The parts of an Open-Meteo answer the briefing reads. Times are local to the place ("2026-12-15T06:00"). */
 export interface HourlyAqi { current: { time: string }; hourly: { time: string[]; us_aqi: (number | null)[] } }
@@ -107,4 +107,3 @@ export function briefingFor(air: HourlyAqi, currentAqi: number | null, profile: 
   };
 }
 
-export const activityLabel = (a: Activity | null) => ACTIVITIES.find(x => x.id === a)?.label ?? null;
