@@ -8,7 +8,7 @@
 //      or word TF-IDF if the model cannot load. Below the threshold the reply is a polite "not my area".
 // Method and thresholds were chosen on the validation half of scripts/eval_chat.ts (see MODEL_CARD_CHAT.md).
 import { BYE, EMERGENCY, GREETING, NO_DIAGNOSIS, NOT_SURE, NOTES, THANKS, TIPS, type Note } from '../data/notes';
-import { band, category } from './aqi';
+import { band, category, modelGap } from './aqi';
 import { fetchAir, NetworkError } from './airData';
 import { next24, SOURCE_NOTE } from './airReport';
 import { buildIndex, search } from './retrieval';
@@ -111,10 +111,16 @@ const savedNote = (air: { stale: boolean; fetchedAt: number }) =>
 const offlineReply = (e: unknown) =>
   `${e instanceof NetworkError ? e.message : 'I could not find that place. Try a city name, like "air quality in Mumbai".'} Meanwhile, a general tip: ${TIPS[new Date().getDate() % TIPS.length]}`;
 
+// The same rule as the dashboard: every main pollutant read 0, so the model's data is probably missing and no AQI,
+// advice or forecast is given (an AQI built from those zeros would look like perfectly clean air).
+const missingReply = (name: string, air: Parameters<typeof savedNote>[0]) =>
+  `The air model returned 0 for every pollutant in ${name} right now. That usually means its data is missing, not that the air is perfectly clean, so I will not give an AQI or advice for it. Try again later or ask about a nearby place.${savedNote(air)} ${SOURCE_NOTE}`;
+
 async function liveReply(message: string): Promise<string> {
   try {
     const place = await whereFor(message);
     const air = await fetchAir(place.lat, place.lng);
+    if (modelGap(air.current)) return missingReply(place.name, air);
     const aqi = Math.round(air.current.us_aqi!);
     const b = band(aqi);
     const { best } = next24(air);
@@ -129,6 +135,7 @@ async function forecastReply(message: string): Promise<string> {
   try {
     const place = await whereFor(message);
     const air = await fetchAir(place.lat, place.lng);
+    if (modelGap(air.current)) return missingReply(place.name, air);
     const { best, worst } = next24(air);
     return `For ${place.name} over the next 24 hours, the cleanest air looks like around ${best.time} (AQI ${best.aqi}, ${category(best.aqi)}) and the worst around ${worst.time} (AQI ${worst.aqi}, ${category(worst.aqi)}). Plan outdoor exercise for the cleaner hours.${savedNote(air)} ${SOURCE_NOTE}`;
   } catch (e) {
