@@ -70,7 +70,7 @@ const DashboardPage: React.FC = () => {
               {!gap && best && worst && best.time && (
                 <p className="text-[15px]">Cleanest around <strong>{formatHour(best.time, profile.clock)}</strong> (AQI {best.aqi}); worst around <strong>{formatHour(worst.time, profile.clock)}</strong> (AQI {worst.aqi}).</p>
               )}
-              <Source updated={air.current.time} clock={profile.clock} gap={gap} />
+              <Source updated={air.current.time} clock={profile.clock} />
             </div>
           </section>
 
@@ -80,15 +80,17 @@ const DashboardPage: React.FC = () => {
               <table className="data-table w-full text-[15px] tabular">
                 <thead><tr><th>Pollutant</th><th>Level</th><th>vs WHO</th></tr></thead>
                 <tbody>{currentPollutants(air).map(p => (
-                  <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td><td>{p.value} <span className="text-muted text-sm">{p.unit}</span></td>
-                    <td className={p.value > p.guideline ? 'text-danger font-semibold' : 'text-muted'}>{p.value > p.guideline ? `${timesGuideline(p.value / p.guideline)} guideline` : 'below guideline'}</td></tr>
+                  <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td>
+                    {p.value == null ? <><td className="text-muted">No data</td><td className="text-muted">–</td></> : <>
+                    <td>{p.value} <span className="text-muted text-sm">{p.unit}</span></td>
+                    <td className={p.value > p.guideline ? 'text-danger font-semibold' : 'text-muted'}>{p.value > p.guideline ? `${timesGuideline(p.value / p.guideline)} guideline` : 'below guideline'}</td></>}</tr>
                 ))}</tbody>
               </table>
-              <p className="hint mt-3">WHO 2021 guidelines: 24-hour levels, 8-hour for ozone.</p>
+              <p className="hint mt-3">{gap ? 'No values are shown while the data is probably missing.' : 'WHO 2021 guidelines: 24-hour levels, 8-hour for ozone.'}</p>
             </section>
             <section aria-labelledby="watch-h" className="panel p-6">
               <h2 id="watch-h" className="h-section mb-2">Things to watch</h2>
-              {hazardsFor(air).length ? <ul className="space-y-2.5">{hazardsFor(air).map(h => <li key={h.title}><HazardTitle title={h.title} /><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
+              {gap ? <p className="text-muted">Not checked while the data is probably missing.</p> : hazardsFor(air).length ? <ul className="space-y-2.5">{hazardsFor(air).map(h => <li key={h.title}><HazardTitle title={h.title} /><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
                 : <p className="text-muted">Nothing is above the WHO guideline levels right now.</p>}
             </section>
           </div>
