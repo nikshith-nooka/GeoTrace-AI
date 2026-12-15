@@ -43,6 +43,9 @@ const contentSecurityPolicy = (): Plugin => ({
 const DAY = 24 * 60 * 60;
 
 export default defineConfig({
+  // Where the site is served from: '/' locally, '/GeoTrace-AI/' on GitHub Pages (see docs/deploy.md). Every asset
+  // URL, the service worker and its scope follow it; the manifest's start_url, scope and id are relative to it.
+  base: process.env.BASE_PATH || '/',
   server: { port: 3000, host: '0.0.0.0' },
   plugins: [
     react(),
@@ -54,6 +57,7 @@ export default defineConfig({
         name: 'GeoTrace: live air quality',
         short_name: 'GeoTrace',
         description: 'Live air quality for any place on Earth, with forecasts, 30-day history, a photo haze check and plain health guidance.',
+        id: './',
         start_url: './#/dashboard',
         scope: './',
         display: 'standalone',
