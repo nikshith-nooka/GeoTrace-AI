@@ -31,7 +31,7 @@ Light and dark themes follow the system unless you pick one. The layout works fr
 ## How the numbers stay honest
 
 - Air values are Copernicus CAMS model data via Open-Meteo, named on every report together with the reading time. The app says it is a model on a 10 to 40 km grid, not a sensor next to you.
-- If the model returns exactly 0 for every main pollutant (this happened for London during testing), the report and dashboard say the data is probably missing, rather than showing it as perfectly clean air.
+- If the model returns exactly 0 for every main pollutant (this happened for London during testing), the report, dashboard and chat say the data is probably missing, rather than showing it as perfectly clean air: no AQI, advice or forecast, and the pollutant tables show "No data" instead of zeros.
 - AQI categories, colours and health messages follow the US EPA AQI tables (EPA-454/B-24-002). With a sensitive group selected, the advice is one step more careful from Moderate up, as the EPA advises.
 - "Things to watch" and the pollutant tables compare against the WHO 2021 guidelines.
 - The photo haze score is always shown as an estimate from the photo only.
@@ -114,7 +114,7 @@ Main bundle: 458 kB (149 kB gzip), down from 464 kB. The globe (1,845 kB), chart
 
 ## Run it
 
-Requirements: Node 20 or newer.
+Requirements: Node 22 or newer (the smoke test uses its built-in WebSocket).
 
 ```bash
 npm install
@@ -122,9 +122,12 @@ npm run dev            # http://localhost:3000
 npm test               # Vitest
 npm run lint           # TypeScript check
 npm run build          # static site in dist/
+BASE_PATH=/GeoTrace-AI/ npm run build   # the same, for GitHub Pages at /GeoTrace-AI/
+node scripts/size-budget.mjs            # precache and largest-file budgets
+node scripts/smoke.mjs http://localhost:4173/   # headless Chrome check of a running `vite preview`
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, the type check, the tests, the build and `npm audit --omit=dev --audit-level=high` on every push to `main` or `dev` and on pull requests.
+CI (`.github/workflows/ci.yml`) runs on every push to `main` or `dev` and on pull requests, in separate jobs: the type check with `npm audit --omit=dev --audit-level=high`, the tests (including the intro guard), a build for `/GeoTrace-AI/` with the size budget, uploaded as the `dist` artifact, and a smoke test of that build in headless Chrome. The smoke test fails on any console error, CSP violation, failed load or overflow at 390 px; it answers the public services' requests itself with a saved reading, so it does not depend on them, and ends with an offline reload from the service worker. Dependabot opens grouped weekly updates for npm and GitHub Actions against `dev`. Hosting on GitHub Pages or in the optional nginx container is described in [docs/deploy.md](docs/deploy.md); nothing is deployed automatically.
 
 ## Results
 
@@ -162,7 +165,7 @@ A second round of general fixes (outdoor plans for a place go to the live answer
 
 Photo haze numbers above are from the existing report; the labelled photos are not in the repository (1.3 GB, downloaded by `ml/`), so they were not re-run.
 
-**Checks:** 149 Vitest tests in 19 files pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
+**Checks:** 152 Vitest tests in 19 files pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
 
 **Lighthouse** (production build, mobile and desktop, re-checked 15 December 2026): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
 
