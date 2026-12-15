@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { chatWithAI, lastPlace } from '../services/geoService';
-import { PageHeader } from '../components/ui';
+import { PageHeader, useOnline } from '../components/ui';
 import { SendIcon } from '../components/icons';
 
 const SUGGESTIONS = ['Is it safe to run?', 'When is the best time to go out?', 'Explain PM2.5 levels', 'Do masks help against smog?', "Today's health tip"];
@@ -12,6 +12,7 @@ const AskPage: React.FC = () => {
   const [typing, setTyping] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const place = lastPlace();
+  const online = useOnline();
 
   useEffect(() => { if (messages.length) box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [messages, typing]);
 
@@ -27,6 +28,7 @@ const AskPage: React.FC = () => {
   return (
     <>
       <PageHeader title="Ask about clean air" sub={<>Ask about the air in any city, the best time to go out, or staying healthy when pollution is high. Questions without a place use {place.name}.</>} />
+      {!online && <p role="status" className="mb-3 rounded-card border border-line bg-sunken px-4 py-3 text-[15px]"><strong className="font-semibold">You are offline.</strong> General questions still get answers on this device. Live answers for a place need a connection; if one was saved recently, you get that, marked with its age.</p>}
       <div className="panel flex flex-col h-[min(70dvh,640px)] overflow-hidden">
         <div ref={box} className="flex-1 overflow-y-auto app-scroll p-4 sm:p-6 space-y-4" role="log" aria-live="polite" aria-label="Conversation">
           {messages.length === 0 && (
