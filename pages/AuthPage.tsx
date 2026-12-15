@@ -40,7 +40,7 @@ const AuthPage: React.FC<{ mode: 'signin' | 'signup' }> = ({ mode }) => {
         <Link to="/" aria-label="GeoTrace welcome screen"><Wordmark /></Link>
         <main className="flex-1 flex flex-col justify-center max-w-sm w-full mx-auto py-10">
           <h1 className="h-page">{signup ? 'Create an account' : 'Sign in'}</h1>
-          <p className="mt-2 text-muted">{signup ? 'Keep your home city, saved places and settings. Your account is stored in this browser only.' : 'Welcome back. Accounts are stored in this browser only.'}</p>
+          <p className="mt-2 text-muted">{signup ? 'Keep your home city, saved places and settings. This is a local account: it lives in this browser only, is not backed up, and keeps your places apart from other people who use this browser. It is not encrypted.' : 'Welcome back. Accounts are stored in this browser only.'}</p>
           <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
             <div>
               <label htmlFor="email" className="label">Email</label>
