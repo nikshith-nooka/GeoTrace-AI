@@ -6,7 +6,7 @@ import { WHO } from '../services/aqi';
 import { timesGuideline } from '../services/explore';
 import { alertFor, formatDistance, formatHour, localiseTimes, useProfile } from '../services/profile';
 import { findSaved, removePlace, savePlace, useSession } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, ErrorState, HourBars, Skeleton, Source, StaleNote, tint } from './ui';
+import { AlertBanner, Advice, AqiBadge, ErrorState, HazardTitle, HourBars, PollutantLink, Skeleton, Source, StaleNote, tint } from './ui';
 import { BookmarkFilledIcon, BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
 import { useToast } from './Toast';
 
@@ -97,7 +97,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
             <thead><tr><th>Pollutant</th><th>µg/m³</th><th>WHO guideline</th></tr></thead>
             <tbody>{result.pollutants.map(p => {
               const g = GUIDE[p.name], over = g != null && p.value > g;
-              return <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${timesGuideline(p.value / g)} ${g}` : `below ${g}`}</td></tr>;
+              return <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${timesGuideline(p.value / g)} ${g}` : `below ${g}`}</td></tr>;
             })}</tbody>
           </table>
         </section>
@@ -105,7 +105,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
         <section aria-labelledby="r-watch">
           <h3 id="r-watch" className="h-section mb-2">Things to watch</h3>
           {result.hazards.length ? (
-            <ul className="space-y-3">{result.hazards.map(h => <li key={h.title}><p className="font-semibold">{h.title}</p><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
+            <ul className="space-y-3">{result.hazards.map(h => <li key={h.title}><HazardTitle title={h.title} /><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
           ) : <p className="text-muted">Nothing is above the WHO guideline levels right now.</p>}
         </section>
 
