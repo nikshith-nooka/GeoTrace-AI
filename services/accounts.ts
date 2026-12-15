@@ -83,10 +83,27 @@ export async function createAccount(email: string, name: string, password: strin
   return s;
 }
 
+// Wrong-password backoff: after 3 wrong tries for an email, each further try must wait 5 s, then 10, 20 ... up to
+// 5 minutes. Kept in memory, so a reload starts again; it slows guessing through this screen, but someone with the
+// browser's storage tools can read the stored hashes directly, which is why the accounts are called local-only.
+export const FREE_TRIES = 3;
+const tries = new Map<string, { fails: number; until: number }>();
+export const signInWait = (fails: number) => (fails < FREE_TRIES ? 0 : Math.min(300_000, 5000 * 2 ** (fails - FREE_TRIES)));
+/** For tests: forget wrong tries. */
+export const resetSignInTries = () => tries.clear();
+
 export async function signIn(email: string, password: string): Promise<Session> {
-  const row = await db.accounts.where('email').equals(email.trim().toLowerCase()).first();
+  const e = email.trim().toLowerCase();
+  const t = tries.get(e);
+  if (t && t.until > Date.now()) throw new AccountError(`Too many wrong passwords. Please wait ${Math.ceil((t.until - Date.now()) / 1000)} seconds and try again.`);
+  const row = await db.accounts.where('email').equals(e).first();
   const hash = row ? await derive(password, unb64(row.salt)) : await derive(password, new Uint8Array(16)); // same work either way
-  if (!row || !sameText(hash, row.hash)) throw new AccountError('That email and password do not match an account on this device.');
+  if (!row || !sameText(hash, row.hash)) {
+    const fails = (t?.fails ?? 0) + 1;
+    tries.set(e, { fails, until: Date.now() + signInWait(fails) });
+    throw new AccountError('That email and password do not match an account on this device.');
+  }
+  tries.delete(e);
   const s: Session = { kind: 'account', id: row.id!, name: row.name, email: row.email };
   setSession(s);
   return s;
@@ -102,8 +119,15 @@ export async function accountDetails(): Promise<Pick<AccountRow, 'email' | 'name
   return row ? { email: row.email, name: row.name, createdAt: row.createdAt } : null;
 }
 
-/** Deletes the signed-in account (or the guest's data) with its places and settings, then signs out. */
-export async function deleteMyData(): Promise<void> {
+/** The service worker's caches of map pictures (vite.config.ts). They show which areas someone looked at. */
+export const MAP_CACHES = ['esri-tiles', 'esri-pictures'];
+
+/**
+ * Deletes the signed-in account (or the guest's data) with its places, settings and alert history, this device's
+ * photo feedback, every saved public-service answer and, unless `keepMapPictures`, the cached map pictures; then
+ * signs out. Other accounts on this device are left alone.
+ */
+export async function deleteMyData({ keepMapPictures = false } = {}): Promise<void> {
   const owner = requireOwner();
   const s = currentSession()!;
   await db.places.where('owner').equals(owner).delete();
@@ -114,6 +138,7 @@ export async function deleteMyData(): Promise<void> {
     for (const k of DEVICE_KEYS) localStorage.removeItem(k);
   } catch { /* ignore */ }
   clearHttpCache();
+  if (!keepMapPictures && typeof caches !== 'undefined') await Promise.all(MAP_CACHES.map(n => caches.delete(n).catch(() => false)));
   setSession(null);
 }
 
