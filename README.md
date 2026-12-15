@@ -1,10 +1,107 @@
 # GeoTrace AI
 
-Live air quality on a 3D globe, with guidance for the people you care about. Search or tap anywhere on Earth for the current US AQI, the pollutants behind it, the next 24 hours, what to watch out for and the nearest hospitals, clinics and parks. Save the places you care about, look back over 30 days with weekday and hour patterns, rank the 50 tracked cities, compare up to four places, read plain guides to each pollutant, check how hazy a sky photo looks and ask plain questions about clean air.
+See the air you breathe, anywhere on Earth. GeoTrace shows how clean the air is right now on a 3D globe, what it means for you and the people you care about, and when the air will be cleaner in the next 24 hours.
 
-Every number on screen comes from a named public source or is clearly labelled as an estimate. Health text is general guidance from the US EPA, never a diagnosis.
+Search for a city or tap the globe to see the US Air Quality Index (AQI), the pollutants behind it, simple advice for groups who need extra care (asthma, heart conditions, children, older adults, pregnancy, outdoor work), and the nearest hospitals, clinics and parks. Save your places, get a daily briefing, compare places side by side, look back over 30 days, read short guides to each pollutant, check how hazy a sky photo looks and ask plain questions about clean air.
 
-There is no API key, no paid service and no app server. The app is a static site that runs in your browser; accounts and saved places live in this browser. It can be installed like an app and keeps working offline with the last data it saw.
+It is free, needs no sign-up with any company and has no app server: it runs in your browser, keeps your places in your browser, and keeps working offline with the last data it saw. Health text is general guidance from the US EPA, never a diagnosis.
+
+![The GeoTrace dashboard for New Delhi, light theme](docs/screenshots/desktop-light-dashboard.webp)
+
+## Features
+
+- **Live air on a globe**: the AQI of 50 large cities, filters by category and region, satellite close-ups, and a report for any point you tap or search.
+- **A dashboard for your home**: the AQI now with its EPA colour, advice for your groups, an alert when the air reaches your level, the next 24 hours with the cleanest and worst hour, and each pollutant against the WHO guideline.
+- **Your daily briefing** for home and every saved place, with the best window for your usual activity (a run, a ride, a walk, play with children, the commute).
+- **Saved places** with your own names, notes and alert levels, and a side-by-side comparison now and over 30 days.
+- **Rankings** of the cleanest and most polluted tracked cities, by region or near you (your location is asked for only when you press Near me).
+- **Compare** two to four places, and share the comparison as a link that holds only the place names and coordinates.
+- **Data and trends**: 30 days of history, days in each category, the usual day, and averages by weekday and hour.
+- **Pollutant guides** to PM2.5, PM10, ozone, NO₂, SO₂ and CO, linked from every pollutant name.
+- **Photo check**: an estimate of how hazy the sky in a photo looks, worked out on your device.
+- **Ask**: plain answers about clean air, and live answers for a named place, worked out on your device.
+- **Honest numbers**: every value names its source and reading time; old data says how old it is; when the air model returns zeros the app says the data is probably missing instead of showing clean air.
+- **Works offline and installs like an app**; light and dark themes; from 390 px phones to wide screens.
+
+## Screenshots
+
+Captured on 15 December 2026 from the production build with **live data** from the public services at that moment (no stubbed readings). The London "Data probably missing" rows are real: the air model returned 0 for every pollutant there at the time.
+
+| Desktop | Phone |
+|---|---|
+| ![Dashboard, dark](docs/screenshots/desktop-dark-dashboard.webp) Dashboard, dark | ![Dashboard, light](docs/screenshots/phone-light-dashboard.webp) Dashboard, light |
+| ![Map with a report for Mumbai](docs/screenshots/desktop-light-map-report.webp) Map and a place report | ![Dashboard, dark](docs/screenshots/phone-dark-dashboard.webp) Dashboard, dark |
+| ![Globe at night with live city dots](docs/screenshots/desktop-dark-map.webp) Globe, night imagery | ![Globe on a phone](docs/screenshots/phone-dark-map.webp) Globe on a phone |
+| ![Rankings](docs/screenshots/desktop-light-rankings.webp) Rankings | ![Rankings, dark](docs/screenshots/phone-dark-rankings.webp) Rankings, dark |
+| ![Compare three places](docs/screenshots/desktop-dark-compare.webp) Compare | ![Compare two places](docs/screenshots/phone-light-compare.webp) Compare |
+| ![30 days of data](docs/screenshots/desktop-light-history.webp) Data and trends | ![Ask](docs/screenshots/phone-light-ask.webp) Ask |
+| ![PM2.5 guide](docs/screenshots/desktop-light-guide.webp) Pollutant guide | ![Welcome screen](docs/screenshots/desktop-dark-welcome.webp) Welcome screen (original design) |
+
+## Measured, not claimed
+
+Every number below comes from a script, test or report in this repository, or a dated manual check.
+
+| What | Result | Evidence |
+|---|---|---|
+| Ask: right note first, unseen test questions | 90.0% (27/30), right note in the top 3: 93.3%, off-topic turned away 6/7 | [MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md), [ml/reports/chat.json](ml/reports/chat.json) |
+| Ask: everyday questions, kept-aside half, right answer overall | 80.8% before, 96.2% after the V2.2 changes (that half has since been seen while tuning) | [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json), `scripts/eval_chat_realistic.ts` |
+| Photo check accuracy | 90.7% on visible haze vs blue sky (97 photos); 69.0% on Good vs Moderate-or-worse air (100 photos), so it is always shown as an estimate | [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md), [ml/reports/haze.json](ml/reports/haze.json) |
+| Requests in a fixed 11-step session | 19 instead of 24 after the shared cache | [cache-before](docs/reports/cache-before.json), [cache-after](docs/reports/cache-after.json), `scripts/measure_cache.ts` |
+| Nearby places found, 20 cities | 17 of 20 (all from the Nominatim fallback; the Overpass servers were down), median 10.3 s | [docs/reports/places.json](docs/reports/places.json), `scripts/places_check.ts` |
+| Dashboard AQI on screen after opening | 4.6 s, of which 4.5 s is the intro | [docs/reports/perf.json](docs/reports/perf.json) |
+| Offline download (service worker precache) | 86 files, 55.8 MiB, within a 60 MiB budget checked in CI | `scripts/size-budget.mjs` |
+| Tests | 152 unit tests (19 files); 22 end-to-end runs: 13 desktop tests covering 11 journeys and the offline welcome video, 9 of them again on a Pixel 7; green in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Content Security Policy | 0 violations; every end-to-end test and the smoke test fail on any violation | [docs/security.md](docs/security.md) |
+| Lighthouse (mobile and desktop) | Accessibility, best practices and SEO 100 | Manual check, 15 December 2026 (no report file) |
+| Dependency audit | 0 vulnerabilities in what the browser gets; 4 moderate in build-time tooling | [docs/security.md](docs/security.md#dependency-audit) |
+
+## Data sources and their limits
+
+- **Air values are estimates from a model, not sensors.** They come from the Copernicus Atmosphere Monitoring Service (CAMS) through Open-Meteo, on a grid of about 10 to 40 km. A busy road, a fire or a valley can be worse than shown. Every report names the source and the reading time.
+- **Gaps in Europe.** For parts of Europe (London among them) the model returned 0 for every pollutant during December 2026. GeoTrace shows "Data probably missing" with no AQI, advice or forecast, and counts those places separately on the map, rankings, search and saved places.
+- **Nearby places** come from OpenStreetMap. The public Overpass servers were often down during testing; a slower, smaller Nominatim search fills in.
+- **Free public services with limits.** The free Open-Meteo API is for non-commercial use (up to 10,000 calls a day). Nominatim allows at most one request a second; the app queues and caches its requests.
+- **AQI bands, colours and health messages** follow the US EPA tables (EPA-454/B-24-002); guideline checks use the WHO 2021 guidelines.
+
+## Privacy
+
+Nothing personal leaves your browser: accounts, places, notes, health choices and settings stay on this device. There is no analytics or error reporting. Each public service gets only what it needs (every request also carries your IP address and browser name, as any web request does):
+
+| Service | Receives |
+|---|---|
+| Open-Meteo air quality | Coordinates rounded to about 1 km |
+| Open-Meteo place search | What you type in a search box (at most 120 characters) |
+| Nominatim (OpenStreetMap) | Coordinates rounded to about 100 m, or an address search when Open-Meteo finds nothing |
+| Overpass (OpenStreetMap) | A search for hospitals, clinics and parks around a point rounded to about 100 m |
+| Esri | The map tiles on screen, and a picture of about 3 km around a point |
+
+Your location is asked for only when you press a "Use my location" or "Near me" button. Local accounts are not encrypted and are not backed up; Profile has **Download my data** and **Delete my account**. Details and the threat model: [docs/security.md](docs/security.md).
+
+## Quick start
+
+Requirements: Node 22 or newer.
+
+```bash
+npm ci
+npm run dev        # http://localhost:3000
+```
+
+Production build and checks:
+
+```bash
+npx tsc --noEmit                   # type check
+npm test                           # unit tests, including the intro guard
+npm run build                      # static site in dist/
+node scripts/size-budget.mjs       # precache and largest-file budgets
+npx playwright install chromium    # once
+npm run e2e                        # end-to-end tests on desktop and a Pixel 7
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the smoke test, commit rules and the protected intro.
+
+## Deploy
+
+The build is a static site. [docs/deploy.md](docs/deploy.md) covers GitHub Pages under `/GeoTrace-AI/` (`BASE_PATH=/GeoTrace-AI/ npm run build`), the optional nginx container (`Dockerfile`, `deploy/nginx.conf`, which also sends the security headers Pages cannot), sizes, limits and rollback. Nothing is deployed automatically.
 
 ## Screens
 
@@ -67,7 +164,7 @@ The intro splash and the welcome page are kept exactly as they were. These files
 |---|---|
 | Fresh air readings, search suggestions, nearby places, new satellite tiles | Every screen, the last air data seen (marked "Updated X ago"), chat notes and safety replies, the photo check once its model has downloaded, satellite tiles already seen, the globe texture, your account, saved places and settings |
 
-**Install and offline.** The production build has a web app manifest and a service worker (`vite-plugin-pwa`). It precaches 86 files, 55.6 MB: the app, fonts, icons, the welcome poster and the chat model with its precomputed note vectors (the model runtime alone is 26.9 MB, MiniLM 23.7 MB). The photo model (24 MB) is cached the first time it is used. Esri tiles are cached as you view them, at most 400 for 7 days, and are never prefetched. The service worker registers only after the intro, and a new version waits for you to press Reload. Browsers that support it show an install card once; dismissing it hides it for good. When offline the map offers the list view, and the chat says plainly when it cannot fetch a live reading.
+**Install and offline.** The production build has a web app manifest and a service worker (`vite-plugin-pwa`). It precaches 86 files, 55.8 MiB: the app, fonts, icons, the welcome poster and the chat model with its precomputed note vectors (the model runtime alone is 26.9 MB, MiniLM 23.7 MB). The photo model (24 MB) is cached the first time it is used, and the welcome video (1.6 MB) is stored once after the service worker is ready, so the welcome screen plays it offline too (`e2e/offline.spec.ts` checks this with the server stopped). Esri tiles are cached as you view them, at most 400 for 7 days, and are never prefetched. The service worker registers only after the intro, and a new version waits for you to press Reload. Browsers that support it show an install card once; dismissing it hides it for good. When offline the map offers the list view, and the chat says plainly when it cannot fetch a live reading.
 
 Every outside request goes through one shared cache (`services/http.ts`) that keeps answers in the browser:
 
@@ -112,22 +209,9 @@ Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.co
 
 Main bundle: 458 kB (149 kB gzip), down from 464 kB. The globe (1,845 kB), charts (433 kB) and the on-device models load only on the screens that use them. Setup, Saved, Profile, Settings, About and More load on first visit, and the saved-place comparison only when asked for. While the intro plays the app already fetches the dashboard's air data, or the map's code and city values. Measured ([perf.json](docs/reports/perf.json)): the dashboard's AQI is on screen 4.6 s after opening instead of 4.7 to 5.2 s (4,500 ms of that is the intro); the map was unchanged within noise (about 5.1 s at full CPU speed).
 
-## Run it
+## Continuous integration
 
-Requirements: Node 22 or newer (the smoke test uses its built-in WebSocket).
-
-```bash
-npm install
-npm run dev            # http://localhost:3000
-npm test               # Vitest
-npm run lint           # TypeScript check
-npm run build          # static site in dist/
-BASE_PATH=/GeoTrace-AI/ npm run build   # the same, for GitHub Pages at /GeoTrace-AI/
-node scripts/size-budget.mjs            # precache and largest-file budgets
-node scripts/smoke.mjs http://localhost:4173/   # headless Chrome check of a running `vite preview`
-```
-
-CI (`.github/workflows/ci.yml`) runs on every push to `main` or `dev` and on pull requests, in separate jobs: the type check with `npm audit --omit=dev --audit-level=high`, the tests (including the intro guard), a build for `/GeoTrace-AI/` with the size budget, uploaded as the `dist` artifact, and a smoke test of that build in headless Chrome. The smoke test fails on any console error, CSP violation, failed load or overflow at 390 px; it answers the public services' requests itself with a saved reading, so it does not depend on them, and ends with an offline reload from the service worker. Dependabot opens grouped weekly updates for npm and GitHub Actions against `dev`. Hosting on GitHub Pages or in the optional nginx container is described in [docs/deploy.md](docs/deploy.md); nothing is deployed automatically.
+CI (`.github/workflows/ci.yml`) runs on every push to `main` or `dev` and on pull requests, in separate jobs: the type check with `npm audit --omit=dev --audit-level=high`; the unit tests (including the intro guard); a build for `/GeoTrace-AI/` with the size budget, uploaded as the `dist` artifact; a smoke test of that build in headless Chrome (every screen at 390 px, no overflow, then an offline reload); and the end-to-end tests on desktop and a Pixel 7 with a cached Chromium, whose report is uploaded only when a test fails. The smoke and end-to-end tests answer the public services themselves (`scripts/stubs.mjs`) and fail on any console error, CSP violation or failed load. Dependabot opens grouped weekly updates for npm and GitHub Actions against `dev`.
 
 ## Results
 
@@ -165,7 +249,7 @@ A second round of general fixes (outdoor plans for a place go to the live answer
 
 Photo haze numbers above are from the existing report; the labelled photos are not in the repository (1.3 GB, downloaded by `ml/`), so they were not re-run.
 
-**Checks:** 152 Vitest tests in 19 files pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
+**Checks:** 152 Vitest tests in 19 files and 22 Playwright end-to-end runs pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
 
 **Lighthouse** (production build, mobile and desktop, re-checked 15 December 2026): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
 
@@ -175,7 +259,7 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 
 **In the browser** (production and development builds, Chrome, at 1440, 768 and 390 px, light and dark): every screen was walked with a real account, setup, saved places, a two-place comparison, a photo check and a chat question. The only console errors were 502 responses from the public Overpass servers, which were down during testing; reports then listed places from the Nominatim fallback.
 
-## Data sources and licences
+## Licences and credits
 
 | Source | Used for | Licence and terms |
 |---|---|---|
@@ -190,6 +274,7 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 | Wikimedia Commons smog, haze and blue-sky photos | Photo check training and test | Per photo (CC BY, CC BY-SA, CC0, public domain), listed in [ml/data_manifest.json](ml/data_manifest.json) |
 | DINOv2-small (Meta), all-MiniLM-L6-v2 (sentence-transformers), ONNX exports | Image features, chat matching | Apache-2.0 |
 | [Temelin.ogv](https://commons.wikimedia.org/wiki/File:Temelin.ogv) by Rkocman, Wikimedia Commons | Welcome page video | CC BY-SA 4.0 |
+| [Playwright](https://playwright.dev/) | End-to-end tests (development only) | Apache-2.0 |
 | Bricolage Grotesque, Atkinson Hyperlegible Next, Plus Jakarta Sans, Space Grotesk (Fontsource) | Type | SIL Open Font License |
 
 ## Limitations
