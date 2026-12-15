@@ -99,8 +99,9 @@ export function buildLocationAnalysis(args: { name: string; air: AirData; places
   const { air } = args;
   const c = air.current;
   const aqi = Math.round(c.us_aqi!);
+  const gap = modelGap(c); // every main pollutant read 0: those zeros are not readings, so no value is given
   const pollutants = ([['PM2.5', c.pm2_5], ['PM10', c.pm10], ['O₃', c.ozone], ['NO₂', c.nitrogen_dioxide], ['SO₂', c.sulphur_dioxide]] as const)
-    .filter(([, v]) => v != null).map(([name, v]) => ({ name, value: r1(v!) }));
+    .filter(([, v]) => v != null).map(([name, v]) => ({ name, value: gap ? null : r1(v!) }));
   const i0 = Math.max(0, nowIndex(air));
   const forecast = [0, 6, 12, 18, 24].flatMap(h => {
     const v = air.hourly.us_aqi[i0 + h];
@@ -110,7 +111,7 @@ export function buildLocationAnalysis(args: { name: string; air: AirData; places
     locationName: args.name, aqi, status: category(aqi), pollutants,
     recommendation: assessment(air), hazards: hazardsFor(air),
     facilities: pickFacilities(args.places, args.lat, args.lng),
-    locationImageUrl: args.imageUrl, forecast, hourly: forecastSeries(air, 23, 1), updated: c.time, dataGap: modelGap(c),
+    locationImageUrl: args.imageUrl, forecast, hourly: forecastSeries(air, 23, 1), updated: c.time, dataGap: gap,
   };
 }
 
