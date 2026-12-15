@@ -12,8 +12,29 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # onnxruntime-node downloads CUDA binaries on linux/x64 by default; the tests use the bundled CPU build.
+  ONNXRUNTIME_NODE_INSTALL: skip
+  # The GitHub Pages address (see docs/deploy.md). The built site in the artifact is the one Pages would serve.
+  BASE_PATH: /GeoTrace-AI/
+
 jobs:
-  check:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,14 +44,48 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-        env:
-          # onnxruntime-node downloads CUDA binaries on linux/x64 by default; the tests use the bundled CPU build.
-          ONNXRUNTIME_NODE_INSTALL: skip
-      - name: Type check
-        run: npx tsc --noEmit
-      - name: Unit tests
+      - name: Unit tests (including the intro guard, tests/intro.test.ts)
         run: npx vitest run
-      - name: Build
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build for ${{ env.BASE_PATH }}
         run: npm run build
-      - name: Dependency audit
-        run: npm audit --omit=dev --audit-level=high
+      - name: Size budget
+        run: node scripts/size-budget.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Serve the built site under ${{ env.BASE_PATH }}
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf "http://localhost:4173${BASE_PATH}" > /dev/null && break; sleep 1; done
+      - name: Smoke test in headless Chrome (public services stubbed)
+        run: node scripts/smoke.mjs "http://localhost:4173${BASE_PATH}"
