@@ -1,7 +1,7 @@
 // Numbers behind the charts and tables. Pure functions over data the app fetched (Open-Meteo / Copernicus CAMS):
 // nothing here invents or smooths a value; missing hours are skipped and counts say how many days were used.
 import type { AirData } from './airData';
-import { category, level, WHO, type AqiCategory } from './aqi';
+import { category, level, modelGap, WHO, type AqiCategory } from './aqi';
 import type { City, Region } from '../data/cities';
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -79,9 +79,14 @@ export function pollutantSummary(air: AirData): { name: string; value: number; g
 
 // ---------- Right now ----------
 
-/** Current pollutant values with the WHO guideline each is compared with. Missing values are left out. */
-export function currentPollutants(air: AirData): { name: string; value: number; unit: string; guideline: number; ratio: number }[] {
+/**
+ * Current pollutant values with the WHO guideline each is compared with. Missing values are left out. When every
+ * main pollutant read 0 (aqi.modelGap, "Data probably missing") the rows stay but their values are null: the zeros
+ * are not real readings, so they are shown as "No data", never as 0.
+ */
+export function currentPollutants(air: AirData): { name: string; value: number | null; unit: string; guideline: number; ratio: number | null }[] {
   const c = air.current;
+  const gap = modelGap(c);
   const rows: [string, number | null, number, string][] = [
     ['PM2.5', c.pm2_5, WHO.pm2_5.day, 'µg/m³'],
     ['PM10', c.pm10, WHO.pm10.day, 'µg/m³'],
@@ -90,5 +95,5 @@ export function currentPollutants(air: AirData): { name: string; value: number; 
     ['SO₂', c.sulphur_dioxide, WHO.sulphur_dioxide.day, 'µg/m³'],
     ['CO', c.carbon_monoxide == null ? null : c.carbon_monoxide / 1000, WHO.carbon_monoxide.day, 'mg/m³'],
   ];
-  return rows.flatMap(([name, v, guideline, unit]) => (v == null ? [] : [{ name, value: r1(v), unit, guideline, ratio: r1(v / guideline) }]));
+  return rows.flatMap(([name, v, guideline, unit]) => (v == null ? [] : gap ? [{ name, value: null, unit, guideline, ratio: null }] : [{ name, value: r1(v), unit, guideline, ratio: r1(v / guideline) }]));
 }
