@@ -6,7 +6,7 @@ import { currentPollutants, timesGuideline } from '../services/explore';
 import { NetworkError } from '../services/geoService';
 import { alertFor, formatHour, localiseTimes, saveProfile, useProfile } from '../services/profile';
 import { useSession } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HourBars, PageHeader, Skeleton, Source, StaleNote, tint } from '../components/ui';
+import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HazardTitle, HourBars, PageHeader, PollutantLink, Skeleton, Source, StaleNote, tint } from '../components/ui';
 import { Briefing } from '../components/Briefing';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { CameraIcon, ChatIcon, GlobeIcon, PinIcon } from '../components/icons';
@@ -77,7 +77,7 @@ const DashboardPage: React.FC = () => {
               <table className="data-table w-full text-[15px] tabular">
                 <thead><tr><th>Pollutant</th><th>Level</th><th>vs WHO</th></tr></thead>
                 <tbody>{currentPollutants(air).map(p => (
-                  <tr key={p.name}><td className="font-semibold">{p.name}</td><td>{p.value} <span className="text-muted text-sm">{p.unit}</span></td>
+                  <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td><td>{p.value} <span className="text-muted text-sm">{p.unit}</span></td>
                     <td className={p.value > p.guideline ? 'text-danger font-semibold' : 'text-muted'}>{p.value > p.guideline ? `${timesGuideline(p.value / p.guideline)} guideline` : 'below guideline'}</td></tr>
                 ))}</tbody>
               </table>
@@ -85,7 +85,7 @@ const DashboardPage: React.FC = () => {
             </section>
             <section aria-labelledby="watch-h" className="panel p-6">
               <h2 id="watch-h" className="h-section mb-2">Things to watch</h2>
-              {hazardsFor(air).length ? <ul className="space-y-2.5">{hazardsFor(air).map(h => <li key={h.title}><p className="font-semibold">{h.title}</p><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
+              {hazardsFor(air).length ? <ul className="space-y-2.5">{hazardsFor(air).map(h => <li key={h.title}><HazardTitle title={h.title} /><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
                 : <p className="text-muted">Nothing is above the WHO guideline levels right now.</p>}
             </section>
           </div>
