@@ -153,6 +153,17 @@ export const Source: React.FC<{ updated?: string; clock?: Profile['clock']; gap?
   </>
 );
 
+/** Whether the browser says it is online, kept up to date. */
+export function useOnline(): boolean {
+  const [online, setOnline] = React.useState(() => !isOffline());
+  React.useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  return online;
+}
+
 /** Shown when the numbers are an older saved copy because the live service could not be reached. */
 export const StaleNote: React.FC<{ at?: number; stale?: boolean; onRetry?: () => void; className?: string }> = ({ at, stale, onRetry, className = '' }) => {
   if (!stale || !at) return null;
