@@ -53,6 +53,14 @@ describe('answers', () => {
     expect(top.note.id).toBe('masks');
     expect(await reply('Explain PM2.5 levels')).toBe(NOTES.find(n => n.id === 'pm25')!.answer);
   });
+  it('answers a question about one AQI value with the note for its band', async () => {
+    const note = (id: string) => NOTES.find(n => n.id === id)!.answer;
+    expect(await reply('what does an aqi of 60 mean')).toBe(note('moderate'));
+    expect(await reply('What does an AQI of 60 mean?')).toBe(note('moderate'));
+    expect(await reply('aqi 180, what does that mean')).toBe(note('unhealthy'));
+    expect(await reply('what does 350 aqi mean')).toBe(note('hazardous'));
+    expect(await reply('What is AQI?')).toBe(note('aqi')); // no value: the general note
+  });
   it('turns away off-topic questions politely', async () => {
     expect(await reply('what is the capital of France')).toBe(NOT_SURE);
   });
