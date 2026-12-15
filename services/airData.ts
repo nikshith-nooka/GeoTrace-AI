@@ -22,6 +22,10 @@ export class NetworkError extends Error {
   }
 }
 
+// Location privacy: services get coordinates only as precise as they need. Air data: 2 decimals (about 1 km);
+// place names, nearby places and the satellite picture: 3 decimals (about 100 m). See docs/security.md.
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
 export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 const ORIGIN_ONLY: RequestInit = { referrerPolicy: 'strict-origin-when-cross-origin' };
@@ -120,7 +124,7 @@ const NO_DATA = 'There is no air quality data for this spot right now. Please tr
 
 export async function fetchAir(lat: number, lng: number, pastDays = 0): Promise<AirData & Freshness> {
   const q = new URLSearchParams({
-    latitude: lat.toFixed(4), longitude: lng.toFixed(4),
+    latitude: lat.toFixed(2), longitude: lng.toFixed(2), // about 1 km: the model's grid is 10 to 40 km, so nothing is lost
     current: CURRENT_VARS.join(','), hourly: HOURLY_VARS.join(','),
     timezone: 'auto', forecast_days: '2', past_days: String(pastDays),
   });
@@ -143,7 +147,7 @@ export interface AirLite {
 export async function fetchAirMany(points: { lat: number; lng: number }[], pastDays = 0): Promise<{ places: AirLite[] } & Freshness> {
   if (!points.length) return { places: [], fetchedAt: Date.now(), stale: false };
   const q = new URLSearchParams({
-    latitude: points.map(p => p.lat.toFixed(3)).join(','), longitude: points.map(p => p.lng.toFixed(3)).join(','),
+    latitude: points.map(p => p.lat.toFixed(2)).join(','), longitude: points.map(p => p.lng.toFixed(2)).join(','),
     current: 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone', hourly: 'us_aqi',
     timezone: 'auto', forecast_days: pastDays ? '1' : '2', past_days: String(pastDays),
   });
@@ -189,7 +193,7 @@ export async function placeName(lat: number, lng: number): Promise<string> {
 
 async function lookUpName(lat: number, lng: number): Promise<string> {
   const r = await nominatim<{ address?: Record<string, string>; error?: string }>(
-    `reverse?format=jsonv2&zoom=12&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+    `reverse?format=jsonv2&zoom=12&lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`);
   if (r.address) {
     const a = r.address;
     const local = a.suburb || a.neighbourhood || a.city_district || a.village || a.town;
@@ -306,6 +310,7 @@ const overpassToPlaces = (r: OverpassRes): OsmPlace[] => (r.elements ?? []).flat
 
 /** Last resort: Nominatim's search, limited to a box about 11 km across. Two requests, queued at 1 per second; what one of them finds is kept if the other fails. */
 async function nominatimPlaces(lat: number, lng: number): Promise<OsmPlace[]> {
+  lat = round3(lat); lng = round3(lng);
   const dLat = 0.05, dLng = 0.05 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
   const box = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map(v => v.toFixed(4)).join(',');
   type Hit = { name?: string; category?: string; type?: string; lat: string; lon: string };
@@ -342,7 +347,7 @@ export async function nearbyPlaces(lat: number, lng: number, backoffMs = 1500): 
 
 async function findPlaces(lat: number, lng: number, backoffMs: number): Promise<{ places: OsmPlace[]; source: PlacesSource }> {
   const save = (places: OsmPlace[], source: PlacesSource) => ({ places, source });
-  const a = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const a = `${lat.toFixed(3)},${lng.toFixed(3)}`;
   const query = `[out:json][timeout:10];(nwr["amenity"="hospital"]["name"](around:6000,${a});nwr["amenity"="clinic"]["name"](around:4000,${a});nwr["leisure"="park"]["name"](around:3000,${a}););out center tags 80;`;
   for (let round = 0; round < 2; round++) {
     if (round) await sleep(backoffMs);
@@ -365,6 +370,7 @@ async function findPlaces(lat: number, lng: number, backoffMs: number): Promise<
 
 /** An 800x450 Esri World Imagery picture centred on the point, about 3 km across. */
 export function satelliteImageUrl(lat: number, lng: number): string {
+  lat = round3(lat); lng = round3(lng);
   const dLat = 0.0135, dLng = 0.024 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
   const bbox = [lng - dLng, lat - dLat, lng + dLng, lat + dLat].map(v => v.toFixed(5)).join(',');
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=3857&size=800,450&format=jpg&f=image`;
@@ -391,7 +397,7 @@ export const liteAqi = (c: LiteNow | undefined): { aqi: number | null; missing: 
 export async function currentAqiManyWithTime(points: { lat: number; lng: number }[]): Promise<{ aqis: (number | null)[]; missing: boolean[]; times: (string | null)[] } & Freshness> {
   if (!points.length) return { aqis: [], missing: [], times: [], fetchedAt: Date.now(), stale: false };
   const q = new URLSearchParams({
-    latitude: points.map(p => p.lat.toFixed(3)).join(','), longitude: points.map(p => p.lng.toFixed(3)).join(','),
+    latitude: points.map(p => p.lat.toFixed(2)).join(','), longitude: points.map(p => p.lng.toFixed(2)).join(','),
     current: 'us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone', timezone: 'auto',
   });
   const r = await cached(`aqimany?${q}`, POLICIES.air, async () => {
