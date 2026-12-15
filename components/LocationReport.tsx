@@ -6,7 +6,7 @@ import { WHO } from '../services/aqi';
 import { timesGuideline } from '../services/explore';
 import { alertFor, formatDistance, formatHour, localiseTimes, useProfile } from '../services/profile';
 import { findSaved, removePlace, savePlace, useSession } from '../services/accounts';
-import { AlertBanner, Advice, AqiBadge, ErrorState, HazardTitle, HourBars, PollutantLink, Skeleton, Source, StaleNote, tint } from './ui';
+import { AlertBanner, Advice, AqiBadge, ErrorState, HazardTitle, HourBars, MISSING_TINT, MissingReading, PollutantLink, Skeleton, Source, StaleNote, tint } from './ui';
 import { BookmarkFilledIcon, BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
 import { useToast } from './Toast';
 
@@ -52,6 +52,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
   useEffect(() => { onFacilitiesFound(facilities); }, [facilities, onFacilitiesFound]);
 
   const hours = result.hourly ?? [];
+  const gap = !!result.dataGap; // every pollutant 0: no AQI is shown
   const alert = alertFor(result.aqi, hours, profile.alertAt);
   const best = hours.reduce<{ time: string; aqi: number } | null>((b, h) => (!b || h.aqi < b.aqi ? h : b), null);
 
@@ -65,8 +66,9 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
 
   return (
     <article className="flex flex-col">
-      <div className="px-5 pt-5 pb-6 space-y-4" style={{ background: tint(result.aqi) }}>
+      <div className="px-5 pt-5 pb-6 space-y-4" style={{ background: gap ? MISSING_TINT : tint(result.aqi) }}>
         <h2 id={titleId} tabIndex={-1} className="font-display text-2xl font-semibold leading-tight pr-12 outline-none" style={{ textWrap: 'balance' }}>{result.locationName}</h2>
+        {gap ? <MissingReading /> : (
         <div className="flex items-end gap-4">
           <p className="font-display text-[4.5rem] leading-[0.85] font-semibold tabular" aria-label={`US AQI ${result.aqi}`}>{result.aqi}</p>
           <div className="pb-1">
@@ -74,6 +76,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
             <AqiBadge aqi={result.aqi} className="font-semibold text-[17px]" />
           </div>
         </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <button onClick={save} aria-pressed={savedId != null} className="btn btn-secondary btn-sm">{savedId != null ? <><BookmarkFilledIcon className="w-4 h-4 text-brand" />Saved</> : <><BookmarkIcon className="w-4 h-4" />Save place</>}</button>
           <Link to={`/data?lat=${coords.lat.toFixed(4)}&lng=${coords.lng.toFixed(4)}&name=${encodeURIComponent(result.locationName)}`} className="btn btn-secondary btn-sm"><ChartIcon className="w-4 h-4" />30-day history</Link>
@@ -82,13 +85,13 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
 
       <div className="p-5 space-y-7">
         <StaleNote at={result.fetchedAt} stale={result.stale} onRetry={onRetry} />
-        <AlertBanner alert={alert} profile={profile} />
-        <section aria-labelledby="r-you"><h3 id="r-you" className="h-section mb-2">For you</h3><Advice aqi={result.aqi} profile={profile} /></section>
+        {!gap && <AlertBanner alert={alert} profile={profile} />}
+        {!gap && <section aria-labelledby="r-you"><h3 id="r-you" className="h-section mb-2">For you</h3><Advice aqi={result.aqi} profile={profile} /></section>}
 
         <section aria-labelledby="r-hours">
           <h3 id="r-hours" className="h-section mb-3">Next 24 hours</h3>
-          <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${result.locationName}`} />
-          {best && best.aqi < result.aqi && <p className="mt-3 text-[15px]">The cleanest air in the next 24 hours looks like around {formatHour(best.time, profile.clock)} (AQI {best.aqi}).</p>}
+          {gap ? <p className="text-muted">No forecast is shown while the model's data looks missing.</p> : <HourBars hours={hours} clock={profile.clock} label={`Hourly AQI forecast for ${result.locationName}`} />}
+          {!gap && best && best.aqi < result.aqi && <p className="mt-3 text-[15px]">The cleanest air in the next 24 hours looks like around {formatHour(best.time, profile.clock)} (AQI {best.aqi}).</p>}
         </section>
 
         <section aria-labelledby="r-poll">
