@@ -73,6 +73,19 @@ describe('answers', () => {
     expect(text).toContain('Perth, Western Australia, Australia');
     expect(text).toContain('Copernicus');
   });
+  it('gives no AQI, advice or forecast when every main pollutant read 0 (data probably missing)', async () => {
+    clearHttpCache();
+    const empty = structuredClone(sydney);
+    Object.assign(empty.current, { pm2_5: 0, pm10: 0, nitrogen_dioxide: 0, ozone: 0, us_aqi: 0 });
+    localStorage.setItem('geotrace_last_place', JSON.stringify({ name: 'Sydney', lat: -33.87, lng: 151.21 }));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => empty }) as Response));
+    for (const q of ['Is it safe to run?', 'When is the best time to go out?']) {
+      const text = await reply(q);
+      expect(text).toMatch(/data is missing/);
+      expect(text).not.toMatch(/AQI (is )?\d/);
+    }
+    clearHttpCache();
+  });
   it('uses the last place looked at when no place is named, and degrades when offline', async () => {
     localStorage.setItem('geotrace_last_place', JSON.stringify({ name: 'Sydney', lat: -33.87, lng: 151.21 }));
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => sydney }) as Response));
