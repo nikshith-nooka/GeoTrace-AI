@@ -147,7 +147,7 @@ const Trends: React.FC<{ air: AirData; clock: '24h' | '12h' }> = ({ air, clock }
         {!hBest || !hWorst ? <p className="text-muted">Too few hours to compare.</p> : (
           <>
             <p className="text-[15px]">{say(hr)}: fine particles (<PollutantLink name="PM2.5" />) averaged {hBest.pm25} µg/m³ around {hh(hBest.hour)} and {hWorst.pm25} µg/m³ around {hh(hWorst.hour)}, local time.</p>
-            <p className="hint mt-1">Each hour rests on {Math.min(...hv.map(h => h.n))} to {Math.max(...hv.map(h => h.n))} readings, one a day. The chart above, "The usual day", shows every hour.</p>
+            <p className="hint mt-1">Each hour rests on {Math.min(...hv.map(h => h.n)) === Math.max(...hv.map(h => h.n)) ? Math.min(...hv.map(h => h.n)) : `${Math.min(...hv.map(h => h.n))} to ${Math.max(...hv.map(h => h.n))}`} readings, one a day. The chart above, "The usual day", shows every hour.</p>
           </>
         )}
       </div>
