@@ -10,7 +10,7 @@ const MorePage: React.FC = () => {
   const session = useSession();
   const navigate = useNavigate();
   const items = [
-    ...NAV.filter(n => ['/data', '/photo', '/ask'].includes(n.to)),
+    ...NAV.filter(n => ['/rankings', '/compare', '/data', '/guides', '/photo', '/ask'].includes(n.to)),
     { to: session ? '/profile' : '/signin', label: session ? 'Profile' : 'Sign in', icon: UserIcon },
     { to: '/settings', label: 'Settings', icon: SettingsIcon },
     { to: '/about', label: 'About and data sources', icon: InfoIcon },
