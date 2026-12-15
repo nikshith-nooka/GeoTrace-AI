@@ -20,7 +20,9 @@ The production build carries this policy as a `<meta http-equiv="Content-Securit
 
 Allowed services: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems`, `server.arcgisonline.com`.
 
-`frame-ancestors` cannot be set from a meta tag. A host that serves the site should send it as a header (`frame-ancestors 'none'`), together with the same policy.
+`frame-ancestors` cannot be set from a meta tag. A host that serves the site should send it as a header (`frame-ancestors 'none'`). GitHub Pages cannot send headers; the optional container (`Dockerfile`, `deploy/nginx.conf`) sends `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` (see [deploy.md](deploy.md)).
+
+The policy holds under a sub-path such as `/GeoTrace-AI/`: every directive uses `'self'` or a full origin, never a path. The headless smoke test (`scripts/smoke.mjs`) fails on any violation and runs in CI against the `/GeoTrace-AI/` build.
 
 **Checked** on the production build (Chrome, 15 December 2026) with a `securitypolicyviolation` listener: zero violations on the intro, welcome page, dashboard, map with satellite tiles, search, saved places, rankings, compare, data and trends, guides, photo check (online and offline) and chat (online and offline).
 
