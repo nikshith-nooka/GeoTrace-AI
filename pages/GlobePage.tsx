@@ -14,7 +14,7 @@ import { LocationReport } from '../components/LocationReport';
 import { CityHealthReport } from '../components/CityHealthReport';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { resolvedTheme } from '../components/AppShell';
-import { AqiBadge, AqiLegend, ErrorState, Skeleton } from '../components/ui';
+import { AqiBadge, AqiLegend, ErrorState, Skeleton, useOnline } from '../components/ui';
 import { CloseIcon, GlobeIcon, LayersIcon, ListIcon, MinusIcon, PlusIcon, ResetIcon } from '../components/icons';
 
 const friendly = (err: unknown, fallback: string) => (err instanceof NetworkError ? err.message : fallback);
@@ -49,6 +49,7 @@ const GlobePage: React.FC = () => {
   const [layersOpen, setLayersOpen] = useState(false);
   const [hoverLabel, setHoverLabel] = useState<City | null>(null);
   const reqSeq = useRef(0);
+  const online = useOnline();
   const titleId = 'report-title';
 
   // With a report open, move the globe so the chosen place sits in the part of the screen the report leaves free:
@@ -281,6 +282,12 @@ const GlobePage: React.FC = () => {
 
       {/* Legend and credits */}
       <div className={`absolute z-10 left-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-3 max-w-[calc(100%-5rem)] space-y-1.5 ${panel ? (mobile ? 'hidden' : 'md:max-w-[calc(100%-520px)]') : ''}`}>
+        {!online && (
+          <div role="status" className="panel shadow-lift p-2.5 text-xs max-w-sm">
+            <p><strong className="font-semibold">Offline.</strong> {view === 'globe' ? 'Close-up imagery shows only areas you viewed recently; the rest stays the plain globe.' : 'Showing the last saved city values.'}</p>
+            {view === 'globe' && <button onClick={() => setView('list')} className="link mt-1">Use the list instead</button>}
+          </div>
+        )}
         {layers.dots && (
           <div className="panel shadow-lift p-2.5 space-y-1.5">
             <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `${dotsOld ? `Saved US AQI from ${timeAgo(dotsOld)} (offline)` : 'Live US AQI'}, ${shownRows.length} of ${rows.length} cities shown. Tap a category to hide it.` : 'Loading live city values...'}</p>
