@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { geocodeLocation, NetworkError } from '../services/geoService';
-import { placeName, suggestPlaces } from '../services/airData';
+import { MAX_QUERY, placeName, suggestPlaces } from '../services/airData';
 import { listPlaces } from '../services/accounts';
 import { dotCities } from '../data/cities';
 import type { Place } from '../types';
@@ -93,7 +93,7 @@ export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: s
         <div className="relative flex-1">
           <MagnifyingGlassIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
-            type="search" value={q} autoFocus={autoFocus}
+            type="search" value={q} autoFocus={autoFocus} maxLength={MAX_QUERY}
             onChange={e => { setQ(e.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} onKeyDown={onKey}
             placeholder={placeholder} aria-label="Search for a place"
