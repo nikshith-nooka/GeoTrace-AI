@@ -39,6 +39,14 @@ localStorage.removeItem('geotrace_signed_in');
   const route = window.location.hash.slice(1);
   if (route.startsWith('/map')) {
     loadGlobe().catch(() => {});
+    // The globe's picture of the Earth (0.7 to 1.5 MB) would otherwise only start downloading after the intro.
+    const p = loadProfile();
+    const night = p.mapTheme === 'night' || (p.mapTheme === 'auto' && resolvedTheme(p.theme) === 'dark');
+    for (const f of night ? ['earth-night.jpg', 'night-sky.png'] : ['earth-blue-marble.jpg']) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous'; // as the globe asks for it, so the browser reuses this download
+      img.src = `${import.meta.env.BASE_URL}img/${f}`;
+    }
     Promise.all([import('./services/airData'), import('./data/cities')]).then(([a, c]) => a.currentAqiManyWithTime(c.dotCities)).catch(() => {});
   } else if (route.startsWith('/dashboard') && currentSession()) {
     Promise.all([import('./services/airData'), import('./services/notify')]).then(([a, n]) => {
