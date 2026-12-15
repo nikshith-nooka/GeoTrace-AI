@@ -46,6 +46,14 @@ describe('missing model data', () => {
     expect(modelGap(empty.current)).toBe(true);
     expect(buildLocationAnalysis({ name: 'x', air: empty, places: [], lat: 0, lng: 0, imageUrl: '' }).dataGap).toBe(true);
   });
+  it('gives the report no pollutant values, never zeros, when the data is probably missing', () => {
+    const empty = structuredClone(D);
+    Object.assign(empty.current, { pm2_5: 0, pm10: 0, nitrogen_dioxide: 0, ozone: 0 });
+    const rows = buildLocationAnalysis({ name: 'x', air: empty, places: [], lat: 0, lng: 0, imageUrl: '' }).pollutants;
+    expect(rows.map(r => r.name)).toEqual(['PM2.5', 'PM10', 'O₃', 'NO₂', 'SO₂']);
+    expect(rows.every(r => r.value === null)).toBe(true);
+    expect(buildLocationAnalysis({ name: 'x', air: D, places: [], lat: 0, lng: 0, imageUrl: '' }).pollutants.every(r => typeof r.value === 'number')).toBe(true);
+  });
 });
 
 describe('forecast helpers', () => {
