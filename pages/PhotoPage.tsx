@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { analyzeAirQualityImage } from '../services/geoService';
+import { isOffline } from '../services/airData';
 import { exportScanFeedback, recordScanFeedback, type HazeLabel } from '../services/feedback';
 import { PageHeader, Spinner } from '../components/ui';
 import { CameraIcon, CheckIcon, DownloadIcon, GaugeIcon } from '../components/icons';
@@ -29,7 +30,7 @@ const PhotoPage: React.FC = () => {
     const reader = new FileReader();
     reader.onloadend = async () => {
       try { setResult(await analyzeAirQualityImage((reader.result as string).split(',')[1])); }
-      catch { setError('This photo could not be read. Try a JPG or PNG photo of an outdoor scene.'); }
+      catch { setError(isOffline() ? 'The photo check needs its model, which downloads the first time you use it online (about 24 MB). After that it works offline.' : 'This photo could not be read. Try a JPG or PNG photo of an outdoor scene.'); }
       finally { setBusy(false); }
     };
     reader.readAsDataURL(file);
