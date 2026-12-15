@@ -154,13 +154,10 @@ export const MissingReading: React.FC = () => (
 export const MISSING_TINT = 'rgb(var(--sunken))';
 
 /** Source credit, worded as a sentence. */
-export const Source: React.FC<{ updated?: string; clock?: Profile['clock']; gap?: boolean }> = ({ updated, clock = '24h', gap }) => (
-  <>
-  {gap && <p className="text-sm font-semibold text-danger mb-1">The model returned 0 for every pollutant at this hour. That usually means its data is missing, not that the air is perfectly clean, so treat these numbers with caution.</p>}
+export const Source: React.FC<{ updated?: string; clock?: Profile['clock'] }> = ({ updated, clock = '24h' }) => (
   <p className="text-sm text-muted">
     {updated ? `Updated ${formatHour(updated.slice(11, 16), clock)} local time. ` : ''}Data from the Copernicus Atmosphere Monitoring Service model (about 10 to 40 km grid) via Open-Meteo. It is a model estimate, not a sensor next to you.
   </p>
-  </>
 );
 
 /** Whether the browser says it is online, kept up to date. */
