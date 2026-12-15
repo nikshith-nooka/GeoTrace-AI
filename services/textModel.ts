@@ -25,6 +25,11 @@ export function setEmbedder(e: Embedder) {
 
 const cache = new Map<string, number[]>();
 
+/** Adds vectors worked out ahead of time (public/models/note-vectors.json), so they are not computed again. */
+export function remember(texts: string[], vectors: number[][]) {
+  texts.forEach((t, i) => { if (vectors[i]?.length) cache.set(t, vectors[i]); });
+}
+
 export async function embed(texts: string[]): Promise<number[][]> {
   const missing = [...new Set(texts.filter(t => !cache.has(t)))];
   if (missing.length) {
