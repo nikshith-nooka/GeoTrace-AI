@@ -13,12 +13,20 @@ import { fetchAir, NetworkError } from './airData';
 import { next24, SOURCE_NOTE } from './airReport';
 import { buildIndex, search } from './retrieval';
 import { timeAgo } from './http';
-import { cosine, embed } from './textModel';
+import { cosine, embed, remember } from './textModel';
 
 export const NOTE_THRESHOLD = 0.3; // MiniLM cosine, chosen on validation (scripts/eval_chat.ts)
 export const TFIDF_THRESHOLD = 0.525; // best TF-IDF threshold on the same validation half; used only if the model cannot load
 
-const DOCS = NOTES.flatMap(n => n.examples.map(text => ({ note: n, text })));
+export const DOCS = NOTES.flatMap(n => n.examples.map(text => ({ note: n, text })));
+
+// The notes' vectors are worked out ahead of time (scripts/build_note_vectors.ts) and stored with the model, so the
+// first question only needs the question itself worked out. Browser only; in Node the model computes them.
+let noteVectors: Promise<void> | null = null;
+const loadNoteVectors = () => (noteVectors ??= typeof window === 'undefined' ? Promise.resolve() : fetch(`${import.meta.env.BASE_URL}models/note-vectors.json`)
+  .then(r => r.json())
+  .then((v: { texts?: unknown; vectors?: unknown }) => { if (Array.isArray(v.texts) && Array.isArray(v.vectors)) remember(v.texts as string[], v.vectors as number[][]); })
+  .catch(() => { /* the model works them out instead */ }));
 let tfidf: ReturnType<typeof buildIndex> | null = null;
 
 export type Intent = 'emergency' | 'diagnosis' | 'greeting' | 'thanks' | 'bye' | 'tip' | 'live' | 'forecast' | 'notes';
@@ -73,6 +81,7 @@ export async function retrieve(message: string, method: 'minilm' | 'tfidf' = 'mi
   let threshold = NOTE_THRESHOLD;
   if (method === 'minilm') {
     try {
+      await loadNoteVectors();
       const [q, ...docs] = await embed([expandAbbreviations(message), ...DOCS.map(d => d.text)]);
       scores = docs.map(d => cosine(q, d));
     } catch { /* fall back to TF-IDF below */ }
