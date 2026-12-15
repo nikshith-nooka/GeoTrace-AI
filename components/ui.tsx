@@ -124,7 +124,7 @@ export const HourBars: React.FC<{ hours: { time: string; aqi: number }[]; clock:
 };
 
 /** The six EPA categories as a key. With onToggle it filters (pressed = shown). */
-export const AqiLegend: React.FC<{ hidden?: number[]; onToggle?: (level: number) => void; counts?: number[] }> = ({ hidden = [], onToggle, counts }) => {
+export const AqiLegend: React.FC<{ hidden?: number[]; onToggle?: (level: number) => void; counts?: number[]; missing?: number }> = ({ hidden = [], onToggle, counts, missing }) => {
   const items = [25, 75, 125, 175, 250, 350];
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="AQI categories">
@@ -139,9 +139,19 @@ export const AqiLegend: React.FC<{ hidden?: number[]; onToggle?: (level: number)
           </li>
         );
       })}
+      {missing ? <li><span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-dashed border-line text-sm text-muted" title="Every main pollutant read 0, which usually means the model's data is missing"><span className="w-2.5 h-2.5 rounded-full ring-1 ring-ink/25 bg-surface" aria-hidden="true" />Data probably missing <span className="tabular">{missing}</span></span></li> : null}
     </ul>
   );
 };
+
+/** In place of the big AQI number when every main pollutant read 0 (aqi.modelGap): no number is shown for it. */
+export const MissingReading: React.FC = () => (
+  <div role="status" className="space-y-1.5">
+    <p className="font-display text-3xl font-semibold leading-tight">Data probably missing</p>
+    <p className="text-[15px] text-ink/80 max-w-prose">The air model returned 0 for every pollutant here at this hour. That usually means its data is missing, not that the air is perfectly clean, so no AQI or advice is shown. Try again later or look at a nearby place.</p>
+  </div>
+);
+export const MISSING_TINT = 'rgb(var(--sunken))';
 
 /** Source credit, worded as a sentence. */
 export const Source: React.FC<{ updated?: string; clock?: Profile['clock']; gap?: boolean }> = ({ updated, clock = '24h', gap }) => (
