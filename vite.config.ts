@@ -1,10 +1,100 @@
 import path from 'path';
-import { defineConfig } from 'vitest/config';
+import { createHash } from 'crypto';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// Content Security Policy for the production build (see docs/security.md). Only the services the app calls are
+// allowed; the one inline script in index.html (the theme before first paint) is allowed by its hash.
+const CONNECT = [
+  'https://air-quality-api.open-meteo.com', 'https://geocoding-api.open-meteo.com', 'https://nominatim.openstreetmap.org',
+  'https://overpass-api.de', 'https://overpass.private.coffee', 'https://overpass.kumi.systems', 'https://server.arcgisonline.com',
+];
+export function csp(inlineScripts: string[]): string {
+  const hashes = inlineScripts.map(s => `'sha256-${createHash('sha256').update(s).digest('base64')}'`);
+  return [
+    "default-src 'self'",
+    // blob: the on-device model runtime starts its helper from a blob URL
+    `script-src 'self' 'wasm-unsafe-eval' blob: ${hashes.join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'", // React and the charts set style attributes
+    "img-src 'self' data: blob: https://server.arcgisonline.com",
+    `connect-src 'self' data: blob: ${CONNECT.join(' ')}`,
+    "font-src 'self' data:",
+    "media-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
+const contentSecurityPolicy = (): Plugin => ({
+  name: 'geotrace-csp',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+      return html.replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n    <meta http-equiv="Content-Security-Policy" content="${csp(inline)}">`);
+    },
+  },
+});
+
+const DAY = 24 * 60 * 60;
 
 export default defineConfig({
   server: { port: 3000, host: '0.0.0.0' },
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt', // a new version waits until the person chooses to reload
+      injectRegister: false,  // registered by components/PwaPrompts.tsx after the intro, never during it
+      includeAssets: ['icons/apple-touch-icon.png'],
+      manifest: {
+        name: 'GeoTrace: live air quality',
+        short_name: 'GeoTrace',
+        description: 'Live air quality for any place on Earth, with forecasts, 30-day history, a photo haze check and plain health guidance.',
+        start_url: './#/dashboard',
+        scope: './',
+        display: 'standalone',
+        background_color: '#0b1311',
+        theme_color: '#0b1311',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // The app shell, fonts, icons, globe textures, the intro poster, the chat model with its note vectors and
+        // the runtime the models need. Not the photo model (cached when first
+        // used) or the intro video, which the service worker leaves alone so the intro plays exactly as before.
+        globPatterns: ['**/*.{html,js,mjs,css,woff2,png,svg,wasm}', 'img/*', 'video/temelin.jpg', 'models/minilm/**/*', 'models/note-vectors.json'],
+        globIgnores: ['models/dinov2-small/**'],
+        maximumFileSizeToCacheInBytes: 30 * 1024 * 1024, // the model runtime is 27 MB
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          { // Satellite tiles: recently viewed ones only, a small and short-lived cache as normal browser caching.
+            urlPattern: ({ url }) => url.origin === 'https://server.arcgisonline.com' && url.pathname.includes('/tile/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'esri-tiles', expiration: { maxEntries: 400, maxAgeSeconds: 7 * DAY, purgeOnQuotaError: true }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === 'https://server.arcgisonline.com' && url.pathname.endsWith('/export'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'esri-pictures', expiration: { maxEntries: 30, maxAgeSeconds: 7 * DAY, purgeOnQuotaError: true }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          { // The photo model (24 MB): kept after its first use, so the photo check then works offline.
+            urlPattern: ({ url }) => url.pathname.includes('/models/dinov2-small/') || url.pathname.endsWith('/models/haze-head.json'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'photo-model', expiration: { maxEntries: 10 } },
+          },
+        ],
+      },
+    }),
+    contentSecurityPolicy(),
+  ],
   // transformers.js loads its WASM runtime from the bundle (see services/runtime.ts).
   optimizeDeps: { exclude: ['@huggingface/transformers'] },
   resolve: {
