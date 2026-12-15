@@ -26,17 +26,76 @@ export const isOffline = () => typeof navigator !== 'undefined' && navigator.onL
 
 const ORIGIN_ONLY: RequestInit = { referrerPolicy: 'strict-origin-when-cross-origin' };
 
-async function getJSON<T>(url: string, init: RequestInit = {}, timeoutMs = 12000): Promise<T> {
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// ---------- Resilience: timeouts, one retry with backoff, and a circuit breaker per service ----------
+// Every request has a time limit. A request that times out, cannot connect, or gets 429 or a 5xx answer is tried
+// once more after a pause (the pause doubles each time, with some randomness so many tabs do not retry together).
+// Other answers (404, 400) are not retried. When one service fails 3 times in a row, the app stops asking it for a
+// minute and says so, instead of making people wait for more timeouts; saved answers are still shown (http.ts).
+
+export const RETRY = { attempts: 2, baseMs: 600 };
+const BREAKER = { failures: 3, coolMs: 60_000 };
+const breakers = new Map<string, { fails: number; openUntil: number }>();
+
+/** For tests: close every circuit breaker. */
+export const resetBreakers = () => breakers.clear();
+
+const SERVICE_NAMES: Record<string, string> = {
+  'air-quality-api.open-meteo.com': 'The air quality service', 'geocoding-api.open-meteo.com': 'The place search service',
+  'nominatim.openstreetmap.org': 'The OpenStreetMap place name service',
+};
+const serviceName = (host: string) => SERVICE_NAMES[host] ?? 'This map server';
+
+/** Throws at once while a service's breaker is open; after the cool-down one request is let through to test it. */
+function checkBreaker(host: string) {
+  const b = breakers.get(host);
+  if (b && b.openUntil > Date.now()) {
+    throw new NetworkError(`${serviceName(host)} has not been answering, so GeoTrace is giving it a minute before asking again. Saved answers are shown where there are some.`);
+  }
+}
+function recordResult(host: string, ok: boolean) {
+  if (ok) { breakers.delete(host); return; }
+  const b = breakers.get(host) ?? { fails: 0, openUntil: 0 };
+  b.fails++;
+  if (b.fails >= BREAKER.failures) { b.openUntil = Date.now() + BREAKER.coolMs; b.fails = BREAKER.failures - 1; } // after the cool-down, one more failure re-opens it
+  breakers.set(host, b);
+}
+
+/** A failure worth trying again: no connection, a timeout, or the server says it is busy or broken. */
+class Retryable extends NetworkError {}
+
+async function getJSON<T>(url: string, init: RequestInit = {}, timeoutMs = 12000, minPauseMs = 0): Promise<T> {
   if (isOffline()) throw new NetworkError();
+  const host = new URL(url).host;
+  checkBreaker(host);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const data = await getOnce<T>(url, init, timeoutMs);
+      recordResult(host, true);
+      return data;
+    } catch (e) {
+      if (!(e instanceof Retryable) || isOffline()) throw e;
+      if (attempt + 1 >= RETRY.attempts) { recordResult(host, false); throw e; }
+      await sleep(Math.max(minPauseMs, RETRY.baseMs * 2 ** attempt * (0.75 + Math.random() / 2)));
+    }
+  }
+}
+
+async function getOnce<T>(url: string, init: RequestInit, timeoutMs: number): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { referrerPolicy: 'no-referrer', ...init, signal: ctrl.signal });
-    if (!res.ok) throw new NetworkError(`The live data service is busy right now (error ${res.status}). Please try again in a moment.`);
+    if (!res.ok) {
+      const busy = `The live data service is busy right now (error ${res.status}). Please try again in a moment.`;
+      throw res.status === 429 || res.status >= 500 ? new Retryable(busy) : new NetworkError(busy);
+    }
     return (await res.json()) as T;
   } catch (e) {
     if (e instanceof NetworkError) throw e;
-    throw new NetworkError(isOffline() ? undefined : 'We could not reach the live data service. Please check your connection and try again.');
+    if (isOffline()) throw new NetworkError();
+    throw new Retryable('We could not reach the live data service. Please check your connection and try again.');
   } finally {
     clearTimeout(timer);
   }
@@ -97,10 +156,9 @@ export async function fetchAirMany(points: { lat: number; lng: number }[], pastD
 
 // ---------- Place names and search ----------
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-
 // Usage policy: at most 1 request per second. Calls wait in one queue, so two lookups started together
-// (a search and a place name, say) still go out at least 1.1 s apart.
+// (a search and a place name, say) still go out at least 1.1 s apart; a retry also waits at least 1.1 s, and the
+// next call in the queue counts from the last request actually sent.
 let lastNominatim = 0;
 let nominatimQueue: Promise<unknown> = Promise.resolve();
 function nominatim<T>(path: string): Promise<T> {
@@ -108,7 +166,9 @@ function nominatim<T>(path: string): Promise<T> {
     const wait = lastNominatim + 1100 - Date.now();
     if (wait > 0) await sleep(wait);
     lastNominatim = Date.now();
-    return getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { ...ORIGIN_ONLY, headers: { 'Accept-Language': 'en' } });
+    try {
+      return await getJSON<T>(`https://nominatim.openstreetmap.org/${path}`, { ...ORIGIN_ONLY, headers: { 'Accept-Language': 'en' } }, 12000, 1100);
+    } finally { lastNominatim = Date.now(); }
   });
   nominatimQueue = run.catch(() => undefined);
   return run;
@@ -142,8 +202,13 @@ async function lookUpName(lat: number, lng: number): Promise<string> {
   return `Open water near ${formatCoords(lat, lng)}`;
 }
 
+/** Longest search text sent to a service; longer text is cut (no place name is this long). */
+export const MAX_QUERY = 120;
+const clean = (q: string) => q.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_QUERY);
+
 /** "28.61, 77.21" typed as a search: read it directly, no network needed. */
 export function parseCoords(q: string): { lat: number; lng: number } | null {
+  if (q.length > MAX_QUERY) return null;
   const m = q.trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)$/);
   if (!m) return null;
   const lat = +m[1], lng = +m[2];
@@ -157,6 +222,8 @@ const geocode = (name: string, count: number, timeoutMs?: number) =>
     `https://geocoding-api.open-meteo.com/v1/search?count=${count}&language=en&format=json&name=${encodeURIComponent(name)}`, {}, timeoutMs)).then(r => r.data);
 
 export async function searchPlace(query: string): Promise<{ lat: number; lng: number; foundLocationName: string } | null> {
+  query = clean(query);
+  if (!query) return null;
   const om = await geocode(query.trim().toLowerCase(), 1);
   const p = om.results?.[0];
   if (p) {
@@ -177,7 +244,7 @@ export async function searchPlace(query: string): Promise<{ lat: number; lng: nu
  * allow search-as-you-type). Cached. Callers debounce; queries under 2 letters return nothing.
  */
 export async function suggestPlaces(query: string): Promise<{ name: string; lat: number; lng: number }[]> {
-  const q = query.trim().toLowerCase();
+  const q = clean(query).toLowerCase();
   if (q.length < 2) return [];
   const om = await geocode(q, 5, 8000);
   return (om.results ?? []).map(p => ({
@@ -202,6 +269,19 @@ type OverpassRes = { remark?: string; elements?: { lat?: number; lon?: number; c
 /** One Overpass server. Busy servers answer 429/502/504, an HTML error page with status 200, or JSON with a "remark" and no elements. */
 async function askOverpass(server: string, query: string): Promise<OverpassRes> {
   if (isOffline()) throw new NetworkError();
+  const host = new URL(server).host;
+  checkBreaker(host); // a server that keeps failing is skipped for a minute
+  try {
+    const r = await askOverpassOnce(server, query);
+    recordResult(host, true);
+    return r;
+  } catch (e) {
+    if (!isOffline()) recordResult(host, false);
+    throw e;
+  }
+}
+
+async function askOverpassOnce(server: string, query: string): Promise<OverpassRes> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
