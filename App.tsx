@@ -25,6 +25,9 @@ const SearchPage = lazy(() => import('./pages/SearchPage'));
 const DataPage = lazy(() => import('./pages/DataPage'));
 const PhotoPage = lazy(() => import('./pages/PhotoPage'));
 const AskPage = lazy(() => import('./pages/AskPage'));
+const RankingsPage = lazy(() => import('./pages/RankingsPage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
+const GuidesPage = lazy(() => import('./pages/GuidesPage'));
 
 // The earlier "login" was a switch kept on the device; treat it as a guest session so nobody is signed out.
 if (localStorage.getItem('geotrace_signed_in') === '1' && !currentSession()) continueAsGuest();
@@ -108,6 +111,10 @@ const App: React.FC = () => {
         <Route path="/search" element={shell(<SearchPage />)} />
         <Route path="/saved" element={needsSession(shell(<SavedPage />))} />
         <Route path="/data" element={shell(<DataPage />)} />
+        <Route path="/rankings" element={shell(<RankingsPage />)} />
+        <Route path="/compare" element={shell(<ComparePage />)} />
+        <Route path="/guides" element={shell(<GuidesPage />)} />
+        <Route path="/guides/:id" element={shell(<GuidesPage />)} />
         <Route path="/photo" element={shell(<PhotoPage />)} />
         <Route path="/ask" element={shell(<AskPage />)} />
         <Route path="/profile" element={needsSession(shell(<ProfilePage />))} />
