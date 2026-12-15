@@ -51,7 +51,7 @@ const RankingsPage: React.FC = () => {
         <tr key={r.city.name}>
           <td className="pl-4 text-muted">{i + 1}</td>
           <td><Link to={mapLink(r)} className="font-semibold hover:underline">{r.city.name}</Link><span className="block text-sm text-muted">{r.city.country}{r.km != null ? ` · ${formatDistance(r.km, profile.distance)} away` : ''}</span></td>
-          <td><span className="font-display text-xl font-semibold">{r.aqi}</span><AqiBadge aqi={r.aqi} short className="block text-sm text-muted" /></td>
+          <td><span className="font-display text-xl font-semibold">{r.aqi}</span><div><AqiBadge aqi={r.aqi} short className="text-sm text-muted" /></div></td>
           <td className="pr-4 text-sm text-muted">{r.time ? `${formatHour(r.time.slice(11, 16), profile.clock)} local` : 'Time not given'}<span className="block">CAMS via Open-Meteo</span></td>
         </tr>
       ))}</tbody>
@@ -80,7 +80,7 @@ const RankingsPage: React.FC = () => {
         <>
           <StaleNote at={live.fetchedAt} stale={live.stale} onRetry={() => setAttempt(a => a + 1)} className="mb-4" />
           <p className="text-[15px] mb-4" role="status">
-            {ranked.rows.length} cities ranked in {where}.{ranked.noData > 0 && <> <strong>{ranked.noData} {ranked.noData === 1 ? 'city had' : 'cities had'} no data</strong> (no value, or every pollutant read 0) and {ranked.noData === 1 ? 'is' : 'are'} left out.</>}
+            {ranked.rows.length} cities ranked{near ? <>, from {where}</> : <> in {where}</>}.{ranked.noData > 0 && <> <strong>{ranked.noData} {ranked.noData === 1 ? 'city had' : 'cities had'} no data</strong> (no value, or every pollutant read 0) and {ranked.noData === 1 ? 'is' : 'are'} left out.</>}
             {' '}Fetched {timeAgo(live.fetchedAt)}.
           </p>
           {ranked.rows.length === 0 ? <p className="text-muted">No city in {where} has usable data right now.</p> : (
