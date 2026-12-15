@@ -41,6 +41,7 @@ const GlobePage: React.FC = () => {
   const [view, setView] = useState<'globe' | 'list'>(() => (hasWebGL() ? 'globe' : 'list'));
   const [aqis, setAqis] = useState<(number | null)[] | null>(null);
   const [dotsError, setDotsError] = useState(false);
+  const [missing, setMissing] = useState<boolean[]>([]); // cities whose every pollutant read 0
   const [dotsOld, setDotsOld] = useState<number | null>(null); // when the city values are an old saved copy
   const [panel, setPanel] = useState<Panel | null>(null);
   const [facilities, setFacilities] = useState<Facility[]>([]);
@@ -74,11 +75,12 @@ const GlobePage: React.FC = () => {
 
   // Live AQI for the 50 cities: one request, shared with Search through the request cache.
   useEffect(() => {
-    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setDotsOld(r.stale ? r.fetchedAt : null); }).catch(() => setDotsError(true));
+    currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setMissing(r.missing); setDotsOld(r.stale ? r.fetchedAt : null); }).catch(() => setDotsError(true));
   }, []);
 
   const rows = useMemo(() => (aqis ? worldRows(dotCities, aqis) : []), [aqis]);
   const shownRows = useMemo(() => filterWorld(rows, region, hidden), [rows, region, hidden]);
+  const gaps = dotCities.filter((c, i) => missing[i] && (region === 'All' || c.region === region)).length;
 
   // Keep the GPU quiet when the tab is hidden; cap the pixel ratio on phones.
   useEffect(() => {
@@ -290,8 +292,8 @@ const GlobePage: React.FC = () => {
         )}
         {layers.dots && (
           <div className="panel shadow-lift p-2.5 space-y-1.5">
-            <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `${dotsOld ? `Saved US AQI from ${timeAgo(dotsOld)} (offline)` : 'Live US AQI'}, ${shownRows.length} of ${rows.length} cities shown. Tap a category to hide it.` : 'Loading live city values...'}</p>
-            <AqiLegend hidden={hidden} onToggle={l => setHidden(h => (h.includes(l) ? h.filter(x => x !== l) : [...h, l]))} counts={aqis ? categoryCounts(filterWorld(rows, region, []).map(r => r.aqi)) : undefined} />
+            <p className="text-xs font-semibold text-muted px-1">{dotsError ? 'Live city values could not be loaded.' : aqis ? `${dotsOld ? `Saved US AQI from ${timeAgo(dotsOld)} (offline)` : 'Live US AQI'}, ${shownRows.length} of ${rows.length} cities shown.${gaps ? ` ${gaps} more ${gaps === 1 ? 'has' : 'have'} no dot: every pollutant read 0, so the data is probably missing.` : ''} Tap a category to hide it.` : 'Loading live city values...'}</p>
+            <AqiLegend hidden={hidden} onToggle={l => setHidden(h => (h.includes(l) ? h.filter(x => x !== l) : [...h, l]))} counts={aqis ? categoryCounts(filterWorld(rows, region, []).map(r => r.aqi)) : undefined} missing={aqis ? gaps : undefined} />
           </div>
         )}
         <p className="text-[11px] text-muted bg-surface/85 rounded-md px-1.5 py-0.5 w-fit">Imagery © Esri, Maxar, Earthstar Geographics; NASA. Air data: Copernicus CAMS via Open-Meteo. Places © OpenStreetMap contributors.</p>
