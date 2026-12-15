@@ -160,6 +160,7 @@ try {
   await evaluate(`localStorage.setItem('geotrace_session', '{"kind":"guest"}');
     localStorage.setItem('geotrace_profile_v1:guest', JSON.stringify({ homeCity: { name: 'New Delhi', lat: 28.61, lng: 77.21 }, setup: 'done' })); true`);
   await send('Page.navigate', { url: new URL('#/dashboard', base).href }, page);
+  await sleep(500);
   await send('Page.reload', {}, page);
   await sleep(6500); // the 4.5 s intro, then the dashboard
   await check('/dashboard', 1500);
@@ -177,11 +178,13 @@ try {
   offline = true;
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, page);
   await send('Page.navigate', { url: new URL('#/dashboard', base).href }, page);
+  await sleep(500);
   await send('Page.reload', {}, page);
   await sleep(7000);
-  const [text, controlled] = [await visible(), await evaluate('!!navigator.serviceWorker.controller')];
-  console.log(`offline reload: ${text} characters, controlled by the service worker: ${controlled}`);
-  if (!text || !controlled) problems.push('offline reload did not show the app from the service worker');
+  const [text, controlled, hash, saved] = [await visible(), await evaluate('!!navigator.serviceWorker.controller'),
+    await evaluate('location.hash'), await evaluate('document.body.innerText.includes("New Delhi")')];
+  console.log(`offline reload of ${hash}: ${text} characters, New Delhi shown: ${saved}, controlled by the service worker: ${controlled}`);
+  if (!text || !controlled || hash !== '#/dashboard' || !saved) problems.push('offline reload did not show the dashboard from the service worker');
   if (!scope.startsWith(base.href)) problems.push(`service worker scope ${scope} is not under ${base.href}`);
 } catch (e) {
   problems.push(String(e));
