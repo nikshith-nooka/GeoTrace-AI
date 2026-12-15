@@ -71,8 +71,8 @@ export default defineConfig({
       },
       workbox: {
         // The app shell, fonts, icons, globe textures, the intro poster, the chat model with its note vectors and
-        // the runtime the models need. Not the photo model (cached when first
-        // used) or the intro video, which the service worker leaves alone so the intro plays exactly as before.
+        // the runtime the models need. Not the photo model (cached when first used) or the welcome video (kept in
+        // its own cache, see below).
         globPatterns: ['**/*.{html,js,mjs,css,woff2,png,svg,wasm}', 'img/*', 'video/temelin.jpg', 'models/minilm/**/*', 'models/note-vectors.json'],
         globIgnores: ['models/dinov2-small/**'],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024, // the model runtime is 27 MB
@@ -88,6 +88,13 @@ export default defineConfig({
             urlPattern: ({ url }) => url.origin === 'https://server.arcgisonline.com' && url.pathname.endsWith('/export'),
             handler: 'CacheFirst',
             options: { cacheName: 'esri-pictures', expiration: { maxEntries: 30, maxAgeSeconds: 7 * DAY, purgeOnQuotaError: true }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          { // The welcome video (1.6 to 1.8 MB): components/PwaPrompts.tsx stores the whole file once, then the player's
+            // range requests are answered from it, so the welcome screen plays it offline too. Online and not yet
+            // stored, the request goes to the network exactly as before (a partial 206 answer is never stored).
+            urlPattern: ({ url }) => /\/video\/temelin\.(webm|mov)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'intro-video', rangeRequests: true, cacheableResponse: { statuses: [200] } },
           },
           { // The photo model (24 MB): kept after its first use, so the photo check then works offline.
             urlPattern: ({ url }) => url.pathname.includes('/models/dinov2-small/') || url.pathname.endsWith('/models/haze-head.json'),
