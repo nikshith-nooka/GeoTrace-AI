@@ -47,23 +47,43 @@ export const MAX_COMPARE = 4;
 /** The compare link's query: place names and coordinates only, nothing about the person. */
 export function compareQuery(places: Place[]): string {
   const q = new URLSearchParams();
-  for (const p of places.slice(0, MAX_COMPARE)) q.append('p', `${p.lat.toFixed(4)},${p.lng.toFixed(4)},${p.name.slice(0, 80)}`);
+  for (const p of places.slice(0, MAX_COMPARE)) q.append('p', `${p.lat.toFixed(4)},${p.lng.toFixed(4)},${cleanName(p.name)}`);
   return q.toString();
 }
 
-/** Places read back from a compare link. Bad entries are skipped; at most four, no repeats. */
+const NAME_MAX = 80;
+
+/**
+ * A place name from a link, made safe to show: control characters and angle brackets removed, cut to 80
+ * characters. Names are always rendered as text by React, never as HTML; this is a second line of defence.
+ */
+export const cleanName = (raw: string) => raw.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, NAME_MAX).trim();
+
+/** A coordinate from a link: a plain decimal number within the range, rounded to 4 decimals (about 11 m). */
+function coord(raw: string | null, max: number): number | null {
+  if (!raw || !/^-?\d{1,3}(\.\d{1,12})?$/.test(raw.trim())) return null;
+  const v = Number(raw);
+  return Math.abs(v) <= max ? Math.round(v * 1e4) / 1e4 : null;
+}
+
+/** Places read back from a compare link (`p=lat,lng,name`). Bad entries are skipped; at most four, no repeats. */
 export function parseCompare(params: URLSearchParams): Place[] {
   const out: Place[] = [];
-  for (const raw of params.getAll('p')) {
-    const m = raw.match(/^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?),(.{1,80})$/s);
-    if (!m) continue;
-    const lat = +m[1], lng = +m[2], name = m[3].replace(/[\u0000-\u001f<>]/g, '').trim();
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || !name) continue;
+  for (const raw of params.getAll('p').slice(0, 20)) {
+    const [la, ln, ...rest] = raw.split(',');
+    const lat = coord(la, 90), lng = coord(ln ?? null, 180), name = cleanName(rest.join(','));
+    if (lat == null || lng == null || !name) continue;
     if (out.some(p => Math.abs(p.lat - lat) < 0.005 && Math.abs(p.lng - lng) < 0.005)) continue;
     out.push({ name, lat, lng });
     if (out.length === MAX_COMPARE) break;
   }
   return out;
+}
+
+/** One place from a map or data link (`lat=..&lng=..&name=..`), or null. The name may be empty. */
+export function parsePoint(params: URLSearchParams): Place | null {
+  const lat = coord(params.get('lat'), 90), lng = coord(params.get('lng'), 180);
+  return lat == null || lng == null ? null : { name: cleanName(params.get('name') ?? ''), lat, lng };
 }
 
 // ---------- Trends (30 days, by weekday and by hour) ----------
