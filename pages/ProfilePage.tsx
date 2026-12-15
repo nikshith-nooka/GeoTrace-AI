@@ -16,6 +16,7 @@ const ProfilePage: React.FC = () => {
   const toast = useToast();
   const [details, setDetails] = useState<{ email: string; name: string; createdAt: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [keepPictures, setKeepPictures] = useState(false);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof myDataSummary>> | null>(null);
   useEffect(() => { accountDetails().then(setDetails); }, [session]);
   useEffect(() => { if (session) myDataSummary().then(setSummary).catch(() => setSummary(null)); }, [session, profile]);
@@ -67,7 +68,7 @@ const ProfilePage: React.FC = () => {
 
       <section aria-labelledby="data-h" className="mt-6 panel p-6 space-y-3">
         <h2 id="data-h" className="h-section">Your data</h2>
-        <p className="text-muted max-w-prose">Everything GeoTrace keeps is in this browser. Nothing is sent to a server. Live air requests send only the coordinates or the name of the place you look at; map services also see this site's address, never yours.</p>
+        <p className="text-muted max-w-prose">Everything GeoTrace keeps is in this browser, not on a server, and it is not encrypted: anyone who can open this browser's storage tools can read it. Live air requests send only the rough coordinates (about 1 km) or the name of the place you look at; map services also see this site's address, never yours.</p>
         {summary && (
           <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-2.5 text-[15px] max-w-3xl">
             <Row k="Account">{summary.account ? `${summary.account.name}, ${summary.account.email} (password stored only as a salted hash)` : 'Guest on this device'}</Row>
@@ -90,7 +91,8 @@ const ProfilePage: React.FC = () => {
           {!confirm ? <button onClick={() => setConfirm(true)} className="btn btn-secondary text-danger"><TrashIcon className="w-4 h-4" />{guest ? 'Clear guest data' : 'Delete my account'}</button> : (
             <span className="flex flex-wrap items-center gap-2" role="alert">
               <span className="font-semibold">{guest ? 'Clear guest places, settings and everything listed above?' : 'Delete your account and everything listed above?'} This cannot be undone.</span>
-              <button onClick={async () => { await deleteMyData(); navigate('/'); }} className="btn btn-primary bg-danger">Yes, delete</button>
+              <label className="inline-flex items-center gap-2 text-[15px]"><input type="checkbox" className="accent-[rgb(var(--brand))]" checked={!keepPictures} onChange={e => setKeepPictures(!e.target.checked)} />Also remove saved map pictures (they show which areas you looked at)</label>
+              <button onClick={async () => { await deleteMyData({ keepMapPictures: keepPictures }); navigate('/'); }} className="btn btn-primary bg-danger">Yes, delete</button>
               <button onClick={() => setConfirm(false)} className="btn btn-ghost">Keep it</button>
             </span>
           )}
