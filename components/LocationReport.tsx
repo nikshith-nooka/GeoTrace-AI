@@ -99,6 +99,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
           <table className="data-table w-full text-[15px] tabular">
             <thead><tr><th>Pollutant</th><th>µg/m³</th><th>WHO guideline</th></tr></thead>
             <tbody>{result.pollutants.map(p => {
+              if (p.value == null) return <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td><td className="text-muted">No data</td><td className="text-muted">{GUIDE[p.name] ?? ''}</td></tr>;
               const g = GUIDE[p.name], over = g != null && p.value > g;
               return <tr key={p.name}><td className="font-semibold"><PollutantLink name={p.name} /></td><td>{p.value}</td><td className={over ? 'text-danger font-semibold' : 'text-muted'}>{g == null ? '' : over ? `${timesGuideline(p.value / g)} ${g}` : `below ${g}`}</td></tr>;
             })}</tbody>
@@ -107,7 +108,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
 
         <section aria-labelledby="r-watch">
           <h3 id="r-watch" className="h-section mb-2">Things to watch</h3>
-          {result.hazards.length ? (
+          {gap ? <p className="text-muted">Not checked while the data is probably missing.</p> : result.hazards.length ? (
             <ul className="space-y-3">{result.hazards.map(h => <li key={h.title}><HazardTitle title={h.title} /><p className="text-[15px] text-muted">{localiseTimes(h.description, profile.clock)}</p></li>)}</ul>
           ) : <p className="text-muted">Nothing is above the WHO guideline levels right now.</p>}
         </section>
@@ -138,7 +139,7 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
             <figcaption className="text-xs text-muted mt-1.5">About 3 km across. Imagery © Esri, Maxar, Earthstar Geographics.</figcaption>
           </figure>
         )}
-        <Source updated={result.updated} clock={profile.clock} gap={result.dataGap} />
+        <Source updated={result.updated} clock={profile.clock} />
       </div>
     </article>
   );
