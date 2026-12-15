@@ -66,7 +66,7 @@ const SavedPage: React.FC = () => {
                 <div className="flex-1 min-w-[12rem]">
                   <p className="font-semibold">{displayName(p)}{isHome(p) && <span className="ml-2 text-sm font-normal text-muted">Home</span>}</p>
                   {p.label && <p className="text-sm text-muted truncate">{p.name}</p>}
-                  {aqi != null ? <AqiBadge aqi={aqi} className="text-sm text-muted" /> : <span className="text-sm text-muted">{aqis?.missing[i] ? 'Data probably missing' : 'No live value'}</span>}
+                  {aqi != null ? <AqiBadge aqi={aqi} className="text-sm text-muted" /> : <span className="text-sm text-muted">{aqis?.missing[i] ? 'Data probably missing' : aqis || liveFailed ? 'No live value' : 'Loading…'}</span>}
                   {p.note && <p className="text-sm mt-1 italic">{p.note}</p>}
                   <p className="text-xs text-muted mt-1 flex items-center gap-1"><BellIcon className="w-3.5 h-3.5" />Alert at AQI {p.alertAt ?? profile.alertAt}{p.alertAt ? '' : ' (your usual level)'}</p>
                 </div>
