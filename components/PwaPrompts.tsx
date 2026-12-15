@@ -7,12 +7,22 @@ type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{
 const DISMISSED = 'geotrace_install_dismissed';
 
 /**
+ * Stores the whole welcome video once, the file this browser plays (the first <source> it can play, as on the
+ * welcome screen), so the service worker can play it from there offline (see 'intro-video' in vite.config.ts).
+ */
+function keepWelcomeVideo() {
+  if (typeof caches === 'undefined') return;
+  const url = `${import.meta.env.BASE_URL}video/temelin.${document.createElement('video').canPlayType('video/webm') ? 'webm' : 'mov'}`;
+  caches.open('intro-video').then(async c => { if (!(await c.match(url))) await c.add(url); }).catch(() => {});
+}
+
+/**
  * Offline support, shown inside the app (never on the intro): registers the service worker, offers a reload when
- * a new version is ready, says once when the app is ready to work offline, and offers to install the app where the
+ * a new version is ready, says once when the app is ready to work offline, keeps the welcome video for offline use, and offers to install the app where the
  * browser allows it (until dismissed).
  */
 export const PwaPrompts: React.FC = () => {
-  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW();
+  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW({ onRegisteredSW: keepWelcomeVideo });
   const [install, setInstall] = useState<InstallEvent | null>(null);
 
   useEffect(() => {
