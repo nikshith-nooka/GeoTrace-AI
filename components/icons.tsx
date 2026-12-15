@@ -44,4 +44,3 @@ export const TrashIcon = I(<><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" /></>)
 export const SendIcon = I(<path d="M4 12 20 4l-5 16-3-7z" />);
 export const ClockIcon = I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
 export const LogOutIcon = I(<><path d="M10 5H5v14h5" /><path d="M14 8l4 4-4 4M18 12H9" /></>);
-export const MapIcon = I(<><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></>);
