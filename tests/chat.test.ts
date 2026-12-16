@@ -30,6 +30,49 @@ describe('routing', () => {
   it('puts safety first', () => {
     expect(intentOf("I can't breathe")).toBe('emergency');
     expect(intentOf('my mum has chest pain after the smog')).toBe('emergency');
+    for (const t of [
+      "I can’t breathe",
+      "I am having an asthma attack",
+      "I can't catch my breath",
+      "severe shortness of breath",
+      "my chest feels tight",
+      "pain in my chest",
+      "I think I'm having a heart attack",
+      "my lips are turning blue",
+      "my baby stopped breathing",
+      "my son is gasping",
+      "I feel like I'm suffocating",
+      "wheezing badly",
+      "my inhaler isn't helping and I'm getting worse",
+      "I need an ambulance",
+      "he's not responding after inhaling smoke",
+      "mum is blue around the mouth",
+      "breathing is really hard right now",
+      "she can barely talk, her breathing is so bad",
+      "my lungs are closing up",
+      "it feels like an elephant is sitting on my chest",
+      "my kid is panting and his ribs are sucking in",
+      "my heart is racing and I feel dizzy from the smoke",
+      "my throat is closing up",
+      "I keep coughing up blood",
+      "my husband fell down and won't get up",
+      "I am choking",
+      "my asthma is really bad and nothing helps",
+      "severe chest pressure",
+      "I need help, I can't get any air",
+      "my newborn is making grunting noises when breathing",
+      "crushing feeling in my chest",
+      "grandpa is confused and his fingers are blue",
+      "I inhaled smoke from a fire and feel sick",
+      "having trouble getting air",
+    ]) expect(intentOf(t), t).toBe('emergency');
+    for (const t of [
+      "does pollution cause asthma attacks",
+      "can smog trigger a heart attack",
+      "why do people get short of breath on bad air days",
+      "how do I breathe cleaner air",
+      "why does smog make breathing hard",
+    ]) expect(intentOf(t), t).toBe('notes');
     expect(intentOf('Do I have asthma?')).toBe('diagnosis');
     expect(intentOf('which medicine for a smog cough')).toBe('diagnosis');
   });
