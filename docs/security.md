@@ -20,7 +20,7 @@ The production build carries this policy as a `<meta http-equiv="Content-Securit
 
 Allowed services: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems`, `server.arcgisonline.com`.
 
-`frame-ancestors` cannot be set from a meta tag. A host that serves the site should send it as a header (`frame-ancestors 'none'`). GitHub Pages cannot send headers; the optional container (`Dockerfile`, `deploy/nginx.conf`) sends `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` (see [deploy.md](deploy.md)).
+`frame-ancestors` cannot be set from a meta tag. A host that serves the site should send it as a header (`frame-ancestors 'none'`). The live Cloudflare site sends `Content-Security-Policy: frame-ancestors 'none'`, `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` (`cloudflare/prepare.mjs`; seen on the live site on 17 December 2026). GitHub Pages cannot send headers; the optional container (`Dockerfile`, `deploy/nginx.conf`) sends `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` (see [deploy.md](deploy.md)).
 
 The policy holds under a sub-path such as `/GeoTrace-AI/`: every directive uses `'self'` or a full origin, never a path. The headless smoke test (`scripts/smoke.mjs`) and every end-to-end test (`e2e/fixtures.ts`) fail on any violation, and both run in CI against the `/GeoTrace-AI/` build.
 
@@ -82,6 +82,7 @@ The rule: never expose private location data without the person's action.
 |---|---|---|
 | Someone else using the same browser reads saved places or the home place | Places and settings are scoped to the signed-in owner; Delete my data clears them | Data is **not encrypted**. Anyone with the browser's storage tools (or the device) can read it. Accounts separate people on a shared browser; they do not protect against the device owner |
 | Password guessing on a shared device | PBKDF2-SHA256, 210,000 iterations, 16-byte random salt per account, constant-time compare, the same work for an unknown email; after 3 wrong tries each try waits 5 s, doubling to 5 minutes | The wait is kept in memory, so a reload resets it; the hash can be copied out of IndexedDB and attacked offline, which only a strong password slows |
+| A missing file is answered with the app's page and then kept in a cache | The Cloudflare worker answers 404 for any missing path with a file extension | None known |
 | Plain password stored somewhere | Only the salt and hash are stored; the export leaves them out; a test searches all storage for the password | None known |
 | A crafted share link injects script | Coordinates must be plain decimals within range, rounded to 4 decimals; names lose control characters and angle brackets and are cut to 80 characters; React renders names as text; no screen uses `innerHTML`; the CSP allows no inline script but one hashed theme script | None known |
 | Very long search text sent to services | Cut to 120 characters, and the box itself is limited | None |
@@ -92,7 +93,7 @@ The rule: never expose private location data without the person's action.
 
 ### Dependency audit
 
-`npm audit` on 15 December 2026: 0 critical, 0 high, 4 moderate. The 4 are one chain of build-time packages (`glob`, `minimatch`, `workbox-build`, `vite-plugin-pwa`), none shipped to the browser:
+`npm audit` on 17 December 2026: 0 critical, 0 high, 4 moderate. The 4 are one chain of build-time packages (`glob`, `minimatch`, `workbox-build`, `vite-plugin-pwa`), none shipped to the browser:
 
 - `glob` up to 14.0.5 (GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g) and `minimatch` 7.0.0 to 11.0.7 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), pulled in by `workbox-build`, which `vite-plugin-pwa` uses to write the service worker at build time. The offered fix downgrades `vite-plugin-pwa` to 1.1.0, a breaking change, so it is left until `workbox-build` updates its dependencies.
 
