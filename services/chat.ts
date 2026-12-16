@@ -36,9 +36,16 @@ const LIVE = /\b(air quality|aqi|pollution level|how('s| is) the air|air (like|t
 const OUTDOOR_PLAN = /\b(ok|okay|fine|safe|alright|all right|a good idea|good) (to|for) (go |head |take [a-z ]{1,20} )?(out )?(for |to )?(a |the )?(run|jog|walk|ride|cycle|bike ride|bike|exercise|workout|work out|play|swim|park|outside|outdoors)\b/;
 const FORECAST = /\b(best time|cleanest (time|hour)|when (should|can|is it (safe|best|good)) |forecast|tomorrow|later today|tonight)\b/;
 
+// Signs that need an ambulance. A missed one is far worse than an extra warning, so the lists are wide.
+const EMERGENCY_SIGN = /\b(can'?t|cannot|can not|unable to|struggl\w* (to|for)|hard to|difficult to|difficulty|trouble|barely|hardly|fight\w* (to|for)) (\w+ ){0,3}breath|\b(stopped|not|isn'?t|aren'?t) breathing|\bchest pain|\bpains? in (my|his|her|their|the) chest|\blips? (\w+ ){0,3}(blue|grey|gray|purple)|\bblue lips|\b(faint|fainting|passed out|collapse|unconscious|unresponsive|ambulance|(not|isn'?t|won'?t) respond)|\bblue around|\b(lips?|fingers|face|skin) (\w+ ){0,2}blue|\bthroat (is |feels )?(\w+ )?(clos|swell|swollen)|\b(cough|vomit|spit)\w* (up )?blood|\b(won'?t|can'?t) (get|wake) up|\bget(ting)? (any |enough )?air\b|\binhaled (\w+ )?(smoke|fumes|gas)|\binhaler (is |does )?(not|isn'?t|doesn'?t|won'?t) (help|work)/;
+// These words also turn up in general questions ("does smog cause asthma attacks?"), which the notes answer.
+const EMERGENCY_WORD = /\b(asthma|heart) attack|\bshort(ness)? of breath|\bout of breath\b|\bbreathless|\bgasping|\bsuffocat|\bchok(e|es|ing)\b|\bchest (\w+ ){0,3}(tight|hurt|heavy|ach|burn)|\btight(ness)? (in (my|his|her|their|the) )?chest|\bwheez\w* (\w+ )?(bad|a lot|heavily|and can)|\b(can'?t|won'?t) stop (cough|wheez)|\bon my chest|\bchest pressure|\b(pressure|crushing|squeezing) (\w+ )?in (my|his|her|the) chest|\b(my|his|her) asthma is (\w+ )?(bad|worse)|\bgrunting|\bbreathing (\w+ ){0,3}(hard|bad|difficult|worse|painful)|\blungs are|\bribs\b|\b(can'?t|barely|hardly) (talk|speak)|\bheart is (racing|pounding)/;
+const GENERAL_QUESTION = /^(does|do|can|could|will|is|are|why|what|which|how|who)\b/;
+const SOMEONE = /\b(i'?m|i am|i have|i feel|i've|i'?m having|my|he|she|he's|she's|someone|help)\b/;
+
 export function intentOf(message: string): Intent {
-  const m = message.toLowerCase().trim();
-  if (/\b(can'?t|cannot|struggling to|hard to|trouble) breath|\bchest pain|\blips? (are |is |turning )?blue|\b(faint|fainting|passed out|collapse)/.test(m)) return 'emergency';
+  const m = message.toLowerCase().replace(/[\u2018\u2019]/g, "'").trim(); // phones type a curly apostrophe
+  if (EMERGENCY_SIGN.test(m) || (EMERGENCY_WORD.test(m) && (!GENERAL_QUESTION.test(m) || SOMEONE.test(m)))) return 'emergency';
   if (/\b(do i have|have i got|am i getting|could i have|diagnos|is (it|this) (asthma|copd|bronchitis|an infection))\b|\b(medicine|medication|meds\b|inhaler dose|dosage|dose\b|prescri|antibiotic|steroid|which (pill|tablet|drug))/.test(m)) return 'diagnosis';
   if (m.length < 30 && /^(hi|hey|hello|hiya|good (morning|afternoon|evening)|namaste)\b/.test(m)) return 'greeting';
   if (m.length < 40 && /^(thanks|thank you|thx|ty|cheers|great,? thanks)\b/.test(m)) return 'thanks';
@@ -137,6 +144,7 @@ async function forecastReply(message: string): Promise<string> {
     const air = await fetchAir(place.lat, place.lng);
     if (modelGap(air.current)) return missingReply(place.name, air);
     const { best, worst } = next24(air);
+    if (!best.time) return `The air model has no forecast for ${place.name} right now, so I cannot say when the air will be cleanest. Try again later.${savedNote(air)} ${SOURCE_NOTE}`;
     return `For ${place.name} over the next 24 hours, the cleanest air looks like around ${best.time} (AQI ${best.aqi}, ${category(best.aqi)}) and the worst around ${worst.time} (AQI ${worst.aqi}, ${category(worst.aqi)}). Plan outdoor exercise for the cleaner hours.${savedNote(air)} ${SOURCE_NOTE}`;
   } catch (e) {
     return offlineReply(e);
