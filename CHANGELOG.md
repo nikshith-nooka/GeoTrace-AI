@@ -2,6 +2,19 @@
 
 All notable changes to GeoTrace AI are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers are the project's milestone names; the app is not published as a package.
 
+## [Unreleased]
+
+### Fixed
+- Ask: many more ways to describe an emergency now get the emergency reply, and the "not sure" reply names the emergency number. An empty forecast no longer gives "AQI Infinity".
+- Air data: single hours where every pollutant is 0 are treated as missing, not as clean air. A city snapshot with missing data no longer says "Good".
+- Photo check: photos over 25 MB are refused, and a failed model download is no longer reported as an unreadable photo.
+- Setup: a message with a Reload button instead of a blank page when the screen cannot download.
+- Cloudflare: missing files answer 404 instead of the app's page, which was cached for a year under `/assets/`.
+- Accessibility: keyboard focus no longer lands in charts that are hidden from screen readers, and the comparison list's label is read.
+
+### Changed
+- README, deploy and security notes describe the live Cloudflare site. New architecture diagram, and a diagram of how a place report is made.
+
 ## [3.0] - 2026-12-15
 
 End-to-end tests, documentation and release readiness.
