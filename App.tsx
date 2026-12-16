@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import IntroSplash from './components/IntroSplash';
-import { AppShell, resolvedTheme } from './components/AppShell';
+import { AppShell, ScreenGuard, resolvedTheme } from './components/AppShell';
 import { ToastProvider } from './components/Toast';
 import { Skeleton } from './components/ui';
 import { continueAsGuest, currentSession, signOut, useSession } from './services/accounts';
@@ -112,7 +112,7 @@ const App: React.FC = () => {
         } />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route path="/setup" element={needsSession(<SetupPage />)} />
+        <Route path="/setup" element={needsSession(<ScreenGuard path="/setup"><Suspense fallback={<Loading />}><SetupPage /></Suspense></ScreenGuard>)} />
         <Route path="/dashboard" element={needsSession(shell(<DashboardPage />))} />
         <Route path="/map" element={shell(<GlobePage />, true)} />
         <Route path="/explore" element={<Navigate to="/map" replace />} />
