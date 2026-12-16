@@ -89,6 +89,11 @@ describe('city snapshot', () => {
     expect(buildCitySnapshot('Sydney', S).overallScore).toBe(cleanAirScore(avg));
     expect([cleanAirScore(0), cleanAirScore(100), cleanAirScore(250)]).toEqual([100, 50, 0]);
   });
+  it('gives no AQI for right now when the data is probably missing', () => {
+    const gap = structuredClone(S);
+    Object.assign(gap.current, { us_aqi: 0, pm2_5: 0, pm10: 0, ozone: 0, nitrogen_dioxide: 0 });
+    expect(buildCitySnapshot('Sydney', gap).highlights[0]).toMatch(/probably missing, so no AQI/);
+  });
   it('refuses to build a snapshot without history', () => {
     const short = structuredClone(S);
     short.hourly.time = short.hourly.time.slice(-48);
