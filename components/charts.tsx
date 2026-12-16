@@ -23,7 +23,7 @@ export const CategoryBars: React.FC<{ counts: number[]; unit: string; caption: s
     <figure>
       <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid horizontal={false} stroke={c.line} />
             <YAxis type="category" dataKey="name" width={140} tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={{ stroke: c.line }} interval={0} />
             <XAxis type="number" allowDecimals={false} tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={false} />
@@ -48,7 +48,7 @@ export const DailyTrend: React.FC<{ series: { name: string; days: { date: string
     <figure>
       <div className="h-64" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
             <CartesianGrid vertical={false} stroke={c.line} />
             <XAxis dataKey="date" tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={{ stroke: c.line }} minTickGap={24} />
             <YAxis tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={false} />
@@ -73,7 +73,7 @@ export const HourProfileChart: React.FC<{ hours: { hour: number; aqi: number | n
     <figure>
       <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+          <BarChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
             <CartesianGrid vertical={false} stroke={c.line} />
             <XAxis dataKey="label" tick={{ fill: c.muted, fontSize: 11 }} tickLine={false} axisLine={{ stroke: c.line }} interval={2} />
             <YAxis tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={false} />
@@ -95,7 +95,7 @@ export const GuidelineBars: React.FC<{ rows: { name: string; value: number; guid
     <figure>
       <div className="h-48" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 24, bottom: 0, left: 8 }}>
+          <BarChart accessibilityLayer={false} data={rows} layout="vertical" margin={{ top: 4, right: 24, bottom: 0, left: 8 }}>
             <CartesianGrid horizontal={false} stroke={c.line} />
             <XAxis type="number" domain={[0, top]} ticks={Array.from({ length: top + 1 }, (_, i) => i)} tick={{ fill: c.muted, fontSize: 12 }} tickLine={false} axisLine={{ stroke: c.line }} tickFormatter={v => `${v}×`} />
             <YAxis type="category" dataKey="name" tick={{ fill: c.ink, fontSize: 13 }} tickLine={false} axisLine={false} width={48} />
