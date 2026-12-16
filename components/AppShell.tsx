@@ -98,7 +98,7 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
  * Never a blank screen: if a screen fails to load (say its code could not be downloaded while offline) or breaks
  * while drawing, this says so in plain words and offers a reload. Cleared when the route changes.
  */
-class ScreenGuard extends React.Component<{ children: React.ReactNode; path: string }, { failed: boolean; path: string }> {
+export class ScreenGuard extends React.Component<{ children: React.ReactNode; path: string }, { failed: boolean; path: string }> {
   state = { failed: false, path: this.props.path };
   static getDerivedStateFromError() { return { failed: true }; }
   static getDerivedStateFromProps(p: { path: string }, s: { path: string }) { return p.path !== s.path ? { failed: false, path: p.path } : null; }
