@@ -9,6 +9,8 @@ import { useToast } from '../components/Toast';
 
 type Result = Awaited<ReturnType<typeof analyzeAirQualityImage>>;
 
+const MAX_BYTES = 25_000_000;
+
 /** Photo haze check: a small image model on this device estimates how hazy the sky in a photo looks. */
 const PhotoPage: React.FC = () => {
   const toast = useToast();
@@ -23,14 +25,15 @@ const PhotoPage: React.FC = () => {
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const check = (file: File | undefined) => {
-    if (!file) return;
+    if (!file || busy) return; // a second photo dropped mid-check would show the first one's result
     if (!file.type.startsWith('image/')) return setError('That file is not a photo. Choose a JPG, PNG or WebP picture of an outdoor scene.');
+    if (file.size > MAX_BYTES) return setError('That photo is over 25 MB. Choose a smaller one.');
     setPreview(URL.createObjectURL(file));
     setBusy(true); setError(''); setResult(null); setAnswered(false);
     const reader = new FileReader();
     reader.onloadend = async () => {
       try { setResult(await analyzeAirQualityImage((reader.result as string).split(',')[1])); }
-      catch { setError(isOffline() ? 'The photo check needs its model, which downloads the first time you use it online (about 24 MB). After that it works offline.' : 'This photo could not be read. Try a JPG or PNG photo of an outdoor scene.'); }
+      catch (e) { setError(isOffline() || (e as Error)?.name === 'ModelError' ? 'The photo check needs its model, which downloads the first time you use it online (about 24 MB), and that did not work. Check your connection and try again.' : 'This photo could not be read. Try a JPG or PNG photo of an outdoor scene.'); }
       finally { setBusy(false); }
     };
     reader.readAsDataURL(file);
