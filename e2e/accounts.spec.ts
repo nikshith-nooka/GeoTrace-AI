@@ -1,4 +1,4 @@
-import { test, expect, open, go, type Page } from './fixtures';
+import { test, expect, asGuest, open, go, type Page } from './fixtures';
 
 const EMAIL = 'asha@example.com';
 const PASSWORD = 'correct horse battery';
@@ -62,4 +62,12 @@ test('sign up, wrong-password backoff, sign in, then delete my data leaves nothi
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('That email and password do not match an account on this device.')).toBeVisible();
+});
+
+test('a setup screen that cannot download says so instead of going blank', async ({ page, problems }) => {
+  await page.route(/SetupPage-/, r => r.abort());
+  await asGuest(page);
+  await open(page, '/setup');
+  await expect(page.getByRole('alert')).toContainText('This screen could not be shown');
+  problems.length = 0; // the failed download was the point of this test
 });
