@@ -122,6 +122,18 @@ export interface Freshness { fetchedAt: number; stale: boolean }
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const NO_DATA = 'There is no air quality data for this spot right now. Please try a nearby place.';
 
+/**
+ * An hour where PM2.5, ozone and NO2 are all exactly 0 is missing data, not clean air (the same rule as aqi.modelGap).
+ * Those hours become null here, so no forecast, daily average or 30-day score is ever built from them.
+ */
+export function dropEmptyHours(air: AirData): AirData {
+  const h = air.hourly;
+  h.time.forEach((_, i) => {
+    if (h.pm2_5[i] === 0 && h.ozone[i] === 0 && h.nitrogen_dioxide[i] === 0) h.us_aqi[i] = h.pm2_5[i] = h.ozone[i] = h.nitrogen_dioxide[i] = null;
+  });
+  return air;
+}
+
 export async function fetchAir(lat: number, lng: number, pastDays = 0): Promise<AirData & Freshness> {
   const q = new URLSearchParams({
     latitude: lat.toFixed(2), longitude: lng.toFixed(2), // about 1 km: the model's grid is 10 to 40 km, so nothing is lost
@@ -131,7 +143,7 @@ export async function fetchAir(lat: number, lng: number, pastDays = 0): Promise<
   const r = await cached(`air?${q}`, pastDays ? POLICIES.history : POLICIES.air, async () => {
     const air = await getJSON<AirData>(`${AIR_URL}?${q}`);
     if (!air.current || air.current.us_aqi == null) throw new NetworkError(NO_DATA);
-    return air;
+    return dropEmptyHours(air);
   });
   return { ...r.data, fetchedAt: r.at, stale: r.stale };
 }
@@ -153,7 +165,10 @@ export async function fetchAirMany(points: { lat: number; lng: number }[], pastD
   });
   const r = await cached(`airmany?${q}`, pastDays ? POLICIES.history : POLICIES.air, async () => {
     const res = await getJSON<AirLite | AirLite[]>(`${AIR_URL}?${q}`);
-    return Array.isArray(res) ? res : [res];
+    const places = Array.isArray(res) ? res : [res];
+    // Only the AQI is asked for here; an hourly AQI of exactly 0 needs every pollutant at 0, so it is missing data too.
+    for (const p of places) if (p.hourly) p.hourly.us_aqi = p.hourly.us_aqi.map(v => v || null);
+    return places;
   });
   return { places: r.data, fetchedAt: r.at, stale: r.stale };
 }
