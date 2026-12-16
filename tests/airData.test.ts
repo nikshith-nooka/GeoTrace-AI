@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentAqiManyWithTime, liteAqi, suggestPlaces, fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
+import { currentAqiManyWithTime, dropEmptyHours, fetchAirMany, liteAqi, suggestPlaces, fetchAir, formatCoords, nearbyPlaces, NetworkError, OVERPASS_SERVERS, parseCoords, placeName, PLACES_BUSY, satelliteImageUrl, searchPlace } from '../services/airData';
 import sydney from './fixtures/air-sydney.json';
 
 const respond = (body: unknown, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }) as Response);
@@ -49,6 +49,17 @@ describe('Open-Meteo air quality', () => {
     expect(url.hostname).toBe('air-quality-api.open-meteo.com');
     expect(url.searchParams.get('current')).toContain('pm2_5');
     expect(url.searchParams.get('timezone')).toBe('auto');
+  });
+  it('never keeps hours where every pollutant reads 0: they are missing data, not clean air', async () => {
+    const air = structuredClone(sydney) as unknown as Parameters<typeof dropEmptyHours>[0];
+    for (const k of ['us_aqi', 'pm2_5', 'ozone', 'nitrogen_dioxide'] as const) air.hourly[k][3] = 0;
+    air.hourly.pm2_5[4] = 0; // one pollutant at 0 is a real reading
+    const before = air.hourly.us_aqi[4];
+    const h = dropEmptyHours(air).hourly;
+    expect([h.us_aqi[3], h.pm2_5[3], h.ozone[3]]).toEqual([null, null, null]);
+    expect([h.us_aqi[4], h.pm2_5[4]]).toEqual([before, 0]);
+    vi.stubGlobal('fetch', respond([{ current: {}, hourly: { time: ['a', 'b'], us_aqi: [0, 40] } }]));
+    expect((await fetchAirMany([{ lat: 5, lng: 5 }])).places[0].hourly.us_aqi).toEqual([null, 40]);
   });
   it('turns a failed request into a friendly NetworkError', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
