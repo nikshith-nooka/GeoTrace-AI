@@ -4,6 +4,8 @@ See the air you breathe, anywhere on Earth. GeoTrace shows how clean the air is 
 
 Search for a city or tap the globe to see the US Air Quality Index (AQI), the pollutants behind it, simple advice for groups who need extra care (asthma, heart conditions, children, older adults, pregnancy, outdoor work), and the nearest hospitals, clinics and parks. Save your places, get a daily briefing, compare places side by side, look back over 30 days, read short guides to each pollutant, check how hazy a sky photo looks and ask plain questions about clean air.
 
+Live site: **https://geotrace.nikshith.cv**
+
 It is free, needs no sign-up with any company and has no app server: it runs in your browser, keeps your places in your browser, and keeps working offline with the last data it saw. Health text is general guidance from the US EPA, never a diagnosis.
 
 ![The GeoTrace dashboard for New Delhi, light theme](docs/screenshots/desktop-light-dashboard.webp)
@@ -50,7 +52,7 @@ Every number below comes from a script, test or report in this repository, or a 
 | Nearby places found, 20 cities | 17 of 20 (all from the Nominatim fallback; the Overpass servers were down), median 10.3 s | [docs/reports/places.json](docs/reports/places.json), `scripts/places_check.ts` |
 | Dashboard AQI on screen after opening | 4.6 s, of which 4.5 s is the intro | [docs/reports/perf.json](docs/reports/perf.json) |
 | Offline download (service worker precache) | 86 files, 55.8 MiB, within a 60 MiB budget checked in CI | `scripts/size-budget.mjs` |
-| Tests | 152 unit tests (19 files); 22 end-to-end runs: 13 desktop tests covering 11 journeys and the offline welcome video, 9 of them again on a Pixel 7; green in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Tests | 154 unit tests (19 files); 23 end-to-end runs: 14 desktop tests, 9 of them again on a Pixel 7; run in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | Content Security Policy | 0 violations; every end-to-end test and the smoke test fail on any violation | [docs/security.md](docs/security.md) |
 | Lighthouse (mobile and desktop) | Accessibility, best practices and SEO 100 | Manual check, 15 December 2026 (no report file) |
 | Dependency audit | 0 vulnerabilities in what the browser gets; 4 moderate in build-time tooling | [docs/security.md](docs/security.md#dependency-audit) |
@@ -58,7 +60,7 @@ Every number below comes from a script, test or report in this repository, or a 
 ## Data sources and their limits
 
 - **Air values are estimates from a model, not sensors.** They come from the Copernicus Atmosphere Monitoring Service (CAMS) through Open-Meteo, on a grid of about 10 to 40 km. A busy road, a fire or a valley can be worse than shown. Every report names the source and the reading time.
-- **Gaps in Europe.** For parts of Europe (London among them) the model returned 0 for every pollutant during December 2026. GeoTrace shows "Data probably missing" with no AQI, advice or forecast, and counts those places separately on the map, rankings, search and saved places.
+- **Gaps in the model.** On 15 December 2026 the model returned 0 for every pollutant in parts of Europe, London among them. On 17 December London had real values again. When it happens, GeoTrace shows "Data probably missing" with no AQI, advice or forecast, and counts those places separately on the map, rankings, search and saved places.
 - **Nearby places** come from OpenStreetMap. The public Overpass servers were often down during testing; a slower, smaller Nominatim search fills in.
 - **Free public services with limits.** The free Open-Meteo API is for non-commercial use (up to 10,000 calls a day). Nominatim allows at most one request a second; the app queues and caches its requests.
 - **AQI bands, colours and health messages** follow the US EPA tables (EPA-454/B-24-002); guideline checks use the WHO 2021 guidelines.
@@ -97,11 +99,37 @@ npx playwright install chromium    # once
 npm run e2e                        # end-to-end tests on desktop and a Pixel 7
 ```
 
+**Settings.** The app needs no keys and no `.env` file. These optional variables are read by the build and the tests:
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `BASE_PATH` | `vite.config.ts`, end-to-end tests, `Dockerfile` (build argument) | Path the site is served from, with a slash at both ends. Default `/` |
+| `CHROME_PATH` | `scripts/smoke.mjs` | Chrome to use for the smoke test |
+| `CI` | `playwright.config.ts`, `scripts/smoke.mjs` | Set by GitHub: HTML report, no browser sandbox |
+| `ONNXRUNTIME_NODE_INSTALL=skip` | `npm ci` on Linux | Skips a CUDA download that only the tests' model runtime would make |
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the smoke test, commit rules and the protected intro.
 
 ## Deploy
 
-The build is a static site. [docs/deploy.md](docs/deploy.md) covers GitHub Pages under `/GeoTrace-AI/` (`BASE_PATH=/GeoTrace-AI/ npm run build`), the optional nginx container (`Dockerfile`, `deploy/nginx.conf`, which also sends the security headers Pages cannot), sizes, limits and rollback. Nothing is deployed automatically.
+The build is a static site. The live site runs on Cloudflare Workers static files (worker `nikshith-geotrace`). The owner publishes it by hand:
+
+```bash
+npx wrangler@4 login   # once per computer
+npm run deploy         # builds, prepares .cloudflare/ and publishes
+```
+
+`cloudflare/prepare.mjs` writes the security and cache headers and splits the 25.6 MiB model runtime, because Cloudflare refuses files over 25 MiB. `cloudflare/worker.js` joins the parts again and answers 404 for missing files. See [cloudflare/README.md](cloudflare/README.md), which also covers rollback.
+
+To run it in Docker, build first; the image only copies `dist/`:
+
+```bash
+npm run build
+docker build -t geotrace .
+docker run --rm -p 8080:8080 geotrace   # http://localhost:8080
+```
+
+[docs/deploy.md](docs/deploy.md) also covers GitHub Pages under `/GeoTrace-AI/` (`BASE_PATH=/GeoTrace-AI/ npm run build`), the optional nginx container (`Dockerfile`, `deploy/nginx.conf`, which also sends the security headers Pages cannot), sizes, limits and rollback. Nothing is deployed automatically.
 
 ## Screens
 
@@ -185,7 +213,17 @@ Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.co
 
 ## Architecture
 
-![GeoTrace AI architecture](docs/architecture.svg)
+**Stack:** React 19, TypeScript, Vite 6, Tailwind CSS 3, React Router 7, Dexie (IndexedDB), Recharts, react-globe.gl with three.js, `@huggingface/transformers` (ONNX models in WebAssembly), `vite-plugin-pwa`; Vitest and Playwright for tests.
+
+![GeoTrace architecture: the React screens, request layer, on-device models, IndexedDB and service worker run in the browser; Cloudflare serves the files; air data comes from Open-Meteo, places from OpenStreetMap and pictures from Esri](docs/architecture.svg)
+
+There is no server API and no server database. The app calls the public services listed above straight from the browser. Its own data is in one IndexedDB database, `geotrace`, with four tables (`services/db.ts`): `accounts`, `places`, `scans` (photo feedback) and `http` (saved answers). The profile and the current session are in `localStorage`.
+
+### Opening a place report
+
+![Sequence: a place is tapped, a saved answer is used if it is under 15 minutes old, otherwise Open-Meteo and OpenStreetMap are asked, the answer is saved and the report shown; nearby places load after it](docs/place-report.svg)
+
+### Repository layout
 
 | Path | Contents |
 |---|---|
@@ -249,7 +287,7 @@ A second round of general fixes (outdoor plans for a place go to the live answer
 
 Photo haze numbers above are from the existing report; the labelled photos are not in the repository (1.3 GB, downloaded by `ml/`), so they were not re-run.
 
-**Checks:** 152 Vitest tests in 19 files and 22 Playwright end-to-end runs pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
+**Checks** (run again on 17 December 2026): 154 Vitest tests in 19 files and 23 Playwright end-to-end runs pass, `tsc --noEmit` is clean, `npm run build` succeeds. `npm audit --omit=dev` finds 0 vulnerabilities; the full `npm audit` finds 0 critical, 0 high and 4 moderate, all in the build-time service worker tooling (listed in [docs/security.md](docs/security.md)).
 
 **Lighthouse** (production build, mobile and desktop, re-checked 15 December 2026): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
 
@@ -280,12 +318,20 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 ## Limitations
 
 - **Model data, not a sensor next to you.** A busy road, a fire or a valley can be worse than shown.
-- **Parts of Europe read 0 for every pollutant** in the model data on 15 December 2026. GeoTrace shows "Data probably missing" for those places (no AQI, advice or forecast) and counts them separately on the map, rankings, search and saved places.
+- **The model sometimes reads 0 for every pollutant**, as it did in parts of Europe on 15 December 2026. GeoTrace shows "Data probably missing" for those places (no AQI, advice or forecast) and counts them separately on the map, rankings, search and saved places.
 - **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 and 15 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
 - **Accounts are local and not encrypted.** Clearing the browser removes them; there is no sync between devices and no password reset.
 - **The photo check is an estimate** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)); fog, cloud and sunsets can look like haze.
 - **The chat** knows 40 notes and live data for one place per message ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)).
+- **The chat can miss an emergency.** It finds emergencies by fixed word patterns. Wordings it had not seen were often missed in testing, so the Ask page and the "not sure" reply always say to call the local emergency number for trouble breathing or chest pain.
+- **One button on the protected welcome page** (white text on sky blue) is below the WCAG AA contrast level. It is part of the original design and was left alone.
 - **The intro splash plays for 4.5 seconds** on the welcome page, as in the original design.
+
+## Future work
+
+- Test the chat's emergency wording on a new, larger set written by other people.
+- Show readings from real sensors next to the model values where they exist.
+- Update `vite-plugin-pwa` when `workbox-build` fixes the four build-time audit findings.
 
 ## Team Zencoders
 
