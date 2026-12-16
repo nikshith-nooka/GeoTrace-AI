@@ -65,6 +65,7 @@ describe('routing', () => {
       "grandpa is confused and his fingers are blue",
       "I inhaled smoke from a fire and feel sick",
       "having trouble getting air",
+      'there is a fire and I breathed in smoke', 'carbon monoxide alarm is going off', 'I feel like I am dying',
     ]) expect(intentOf(t), t).toBe('emergency');
     for (const t of [
       "does pollution cause asthma attacks",
