@@ -156,7 +156,7 @@ export function buildCitySnapshot(cityName: string, air: AirData): CityHealthSna
   const n = days.length;
 
   const highlights = [
-    `Right now the air is ${category(now)} (US AQI ${now}).`,
+    modelGap(air.current) ? 'Right now the model returns 0 for every pollutant. Its data is probably missing, so no AQI is given.' : `Right now the air is ${category(now)} (US AQI ${now}).`,
     `Over the last ${n} days the average US AQI was ${Math.round(avg)} (${category(avg)}).`,
     `${goodDays} of the last ${n} days had good air (daily average AQI 50 or below).`,
     `The air is usually cleanest around ${hh(cleanHour)} local time.`,
