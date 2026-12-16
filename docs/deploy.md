@@ -1,6 +1,6 @@
 # Deploying GeoTrace
 
-GeoTrace is a static site: `npm run build` writes everything to `dist/`, and any static host can serve it. This page covers GitHub Pages at `https://nikshith-nooka.github.io/GeoTrace-AI/` and an optional self-hosted container. Nothing here is deployed automatically: the repository has **no** Pages workflow and needs **no** secrets. Steps marked **[You]** are done by the repository owner in the GitHub web interface.
+GeoTrace is a static site: `npm run build` writes everything to `dist/`, and any static host can serve it. The live site, https://geotrace.nikshith.cv, runs on Cloudflare: see [cloudflare/README.md](../cloudflare/README.md). This page covers two other ways to host it: GitHub Pages at `https://nikshith-nooka.github.io/GeoTrace-AI/` and an optional self-hosted container. Nothing here is deployed automatically: the repository has **no** Pages workflow and needs **no** secrets. Steps marked **[You]** are done by the repository owner in the GitHub web interface.
 
 ## What the build needs
 
@@ -110,7 +110,7 @@ Nominatim's usage policy asks for an identifying User-Agent or Referer. Browsers
 
 ### What Pages cannot do
 
-- **No custom headers.** The Content-Security-Policy is in a `<meta>` tag, which works, but `frame-ancestors` (no framing), `X-Frame-Options` and a strict `Referrer-Policy` header cannot be set, so the site can be put in a frame on another site. Use the container (below) or a CDN in front if that matters.
+- **No custom headers.** The Content-Security-Policy is in a `<meta>` tag, which works, but `frame-ancestors` (no framing), `X-Frame-Options` and a strict `Referrer-Policy` header cannot be set, so the site can be put in a frame on another site. The Cloudflare site and the container (below) do send them.
 - **No server.** No API keys, server-side caching or rate limiting; every visitor calls Open-Meteo, Nominatim, Overpass and Esri from their own browser.
 - **Caching is fixed** at about 10 minutes (`max-age=600`) for every file. A new version is found by the service worker on the next visit and offered with a Reload button.
 - **Limits:** 1 GB per site, 100 MB per file, about 100 GB a month of traffic (soft), 10 deploys an hour. At 56 MB of precache per new visitor, 100 GB is roughly 1,700 first visits a month; returning visitors cost little.
