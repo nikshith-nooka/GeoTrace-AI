@@ -45,6 +45,9 @@ export function describe(p: number): Omit<PhotoResult, 'features'> {
     recommendation: 'The photo shows strong haze, which often comes with high fine particle pollution. Check the live AQI for your area; if it is high, keep outdoor activity short and consider a well-fitting N95 mask.' };
 }
 
+/** The model could not be downloaded or started; the photo itself was fine. */
+export class ModelError extends Error { override name = 'ModelError'; }
+
 let loaded: Promise<{ extract: (img: unknown) => Promise<number[]>; head: HazeHead }> | null = null;
 
 function load() {
@@ -70,7 +73,8 @@ function load() {
 
 export async function analyzePhoto(file: Blob): Promise<PhotoResult> {
   const { RawImage } = await import('@huggingface/transformers');
-  const { extract, head } = await load();
-  const features = await extract(await RawImage.fromBlob(file));
+  const photo = await RawImage.fromBlob(file); // read the photo first, so a failure after this is the model's
+  const { extract, head } = await load().catch(() => { throw new ModelError(); });
+  const features = await extract(photo);
   return { ...describe(hazeProbability(head, features)), features };
 }
