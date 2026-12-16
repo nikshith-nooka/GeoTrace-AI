@@ -63,7 +63,7 @@ const ComparePage: React.FC = () => {
       <PageHeader title="Compare places" sub={`Up to ${MAX_COMPARE} places side by side: the air now, the next 24 hours, the last 30 days and each pollutant.`}
         actions={places.length >= 2 ? <button onClick={share} className="btn btn-secondary btn-sm">{copied ? <><CheckIcon className="w-4 h-4" />Link copied</> : <><LayersIcon className="w-4 h-4" />Share this comparison</>}</button> : undefined} />
 
-      <div className="flex flex-wrap gap-2 mb-4" aria-label="Places in the comparison">
+      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Places in the comparison">
         {places.map((p, i) => (
           <span key={p.name + p.lat} className="inline-flex items-center rounded-xl border border-line bg-surface h-9 pl-3 text-sm font-semibold max-w-[18rem]">
             <span className="truncate">{p.name}</span>
