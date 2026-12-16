@@ -98,6 +98,6 @@ export const TIPS = [
 export const GREETING = 'Hello! I can tell you how the air is right now in any city, when it will be cleanest, and share tips on staying healthy when pollution is high. What would you like to know?';
 export const THANKS = 'You are welcome! Breathe easy, and ask me any time.';
 export const BYE = 'Goodbye, and take care out there.';
-export const NOT_SURE = 'Sorry, that is outside what I know. I can help with air quality in a city, pollution and health precautions, masks, air purifiers, and the best times to be outdoors.';
+export const NOT_SURE = 'Sorry, that is outside what I know. I can help with air quality in a city, pollution and health precautions, masks, air purifiers, and the best times to be outdoors. If someone is struggling to breathe or has chest pain, call your local emergency number now.';
 export const NO_DIAGNOSIS = 'I cannot diagnose conditions or advise on medicines. As general guidance: people with breathing or heart conditions should limit outdoor activity when the AQI is above 100, keep their prescribed medicines with them, and talk to their doctor about a plan for polluted days. If symptoms get worse, please contact a doctor.';
 export const EMERGENCY = 'If you or someone near you is struggling to breathe, has chest pain, or blue lips, call your local emergency number now (for example 112 in India and Europe, 911 in the US). Move to cleaner air indoors while you wait.';
