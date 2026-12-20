@@ -34,9 +34,11 @@ export async function analyzeAirQualityImage(base64Image: string) {
   return analyzePhoto(new Blob([bytes]));
 }
 
-export async function chatWithAI(message: string, _history: unknown[] = []): Promise<string> {
-  const { reply } = await import('./chat');
-  return reply(message);
+/** The chat's answer and where it came from (services/chat.ts SOURCES). */
+export async function chatWithAI(message: string) {
+  const { answer, SOURCES } = await import('./chat');
+  const a = await answer(message);
+  return { text: a.text, source: SOURCES[a.source] };
 }
 
 export async function geocodeLocation(query: string): Promise<{ lat: number; lng: number; foundLocationName: string }> {

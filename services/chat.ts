@@ -165,19 +165,33 @@ export function bandNoteFor(message: string): Note | null {
   return id ? NOTES.find(n => n.id === id) ?? null : null;
 }
 
-export async function reply(message: string): Promise<string> {
+/** Where an answer came from, shown under every reply. No language model is used anywhere. */
+export const SOURCES = {
+  rules: 'Written rules',
+  live: 'Live data (Open-Meteo) with written rules',
+  encoder: 'Pretrained encoder (MiniLM) matched to a written note',
+  tfidf: 'Word matching (TF-IDF) to a written note',
+} as const;
+export type Source = keyof typeof SOURCES;
+
+export async function answer(message: string): Promise<{ text: string; source: Source }> {
   switch (intentOf(message)) {
-    case 'emergency': return EMERGENCY;
-    case 'diagnosis': return NO_DIAGNOSIS;
-    case 'greeting': return GREETING;
-    case 'thanks': return THANKS;
-    case 'bye': return BYE;
-    case 'tip': return `Today's tip: ${TIPS[new Date().getDate() % TIPS.length]}`;
-    case 'live': return liveReply(message);
-    case 'forecast': return forecastReply(message);
+    case 'emergency': return { text: EMERGENCY, source: 'rules' };
+    case 'diagnosis': return { text: NO_DIAGNOSIS, source: 'rules' };
+    case 'greeting': return { text: GREETING, source: 'rules' };
+    case 'thanks': return { text: THANKS, source: 'rules' };
+    case 'bye': return { text: BYE, source: 'rules' };
+    case 'tip': return { text: `Today's tip: ${TIPS[new Date().getDate() % TIPS.length]}`, source: 'rules' };
+    case 'live': return { text: await liveReply(message), source: 'live' };
+    case 'forecast': return { text: await forecastReply(message), source: 'live' };
   }
   const banded = bandNoteFor(message);
-  if (banded) return banded.answer;
+  if (banded) return { text: banded.answer, source: 'rules' };
   const [top] = await retrieve(message);
-  return top.score >= top.threshold ? top.note.answer : NOT_SURE;
+  if (top.score < top.threshold) return { text: NOT_SURE, source: 'rules' };
+  return { text: top.note.answer, source: top.threshold === NOTE_THRESHOLD ? 'encoder' : 'tfidf' };
+}
+
+export async function reply(message: string): Promise<string> {
+  return (await answer(message)).text;
 }

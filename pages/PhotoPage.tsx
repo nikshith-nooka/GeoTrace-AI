@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { analyzeAirQualityImage } from '../services/geoService';
 import { isOffline } from '../services/airData';
 import { exportScanFeedback, recordScanFeedback, type HazeLabel } from '../services/feedback';
-import { PageHeader, Spinner } from '../components/ui';
+import { ErrorText, PageHeader, Spinner } from '../components/ui';
 import { CameraIcon, CheckIcon, DownloadIcon, GaugeIcon } from '../components/icons';
 import { useToast } from '../components/Toast';
 
@@ -54,7 +54,7 @@ const PhotoPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Photo haze check" sub="Choose an outdoor photo that shows the sky. A small model on your device estimates how hazy it looks. The photo never leaves your device." />
+      <PageHeader title="Photo haze check" sub="Choose an outdoor photo that shows the sky. A small trained model on your device estimates how hazy it looks. The photo never leaves your device." />
       <div className="grid lg:grid-cols-2 gap-6 items-start">
         <label
           onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
@@ -73,7 +73,7 @@ const PhotoPage: React.FC = () => {
 
         <section aria-live="polite" aria-busy={busy} className="panel p-6 min-h-[18rem]">
           {busy && <p className="flex items-center gap-3 text-muted"><Spinner className="w-5 h-5" />Checking the photo. The first check loads a 23 MB model and takes a few seconds.</p>}
-          {!busy && error && <p role="alert" className="text-danger font-semibold">{error}</p>}
+          {!busy && error && <ErrorText>{error}</ErrorText>}
           {!busy && !error && !result && <p className="text-muted">The result appears here: a haze score from 0 to 100, what the photo shows, and what to do next.</p>}
           {!busy && result && (
             <div className="space-y-5">
@@ -82,6 +82,7 @@ const PhotoPage: React.FC = () => {
                 <p className="pb-1 text-muted">haze score out of 100<br /><strong className="text-ink">Estimate from the photo only</strong></p>
               </div>
               <p className="text-xl font-semibold">{result.pollutant}</p>
+              <p className="text-sm text-muted">Source: trained model, a small logistic-regression head (trained on SAPID and Wikimedia Commons photos, <Link className="link" to="/about">tested</Link>) on a pretrained image encoder (DINOv2-small), run on this device.</p>
               <p className="text-[17px]">{result.recommendation}</p>
               <ul className="text-[15px] text-muted list-disc pl-5 space-y-1">{result.insights.map(i => <li key={i}>{i}</li>)}</ul>
               <Link to="/dashboard" className="btn btn-secondary btn-sm"><GaugeIcon className="w-4 h-4" />See the live AQI</Link>
