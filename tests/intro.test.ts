@@ -11,7 +11,8 @@ const sha = (f: string) => createHash('sha256').update(readFileSync(resolve(root
 export const PROTECTED: Record<string, string> = {
   'components/IntroSplash.tsx': '6eeacf68bee1df267611c386c2676cee151ec9ab93b3a291ea73c3ea77b38975',
   'pages/HomePage.tsx': '9260c5804758ae418518a5f60e66883bc166007eee57f6faea162c0082f17d32',
-  'components/Navbar.tsx': '13fa93629f88f82e0e51e9d32db9e47478bb4dede8a8c8fbdf325dcc603bfe87',
+  // Changed 2026-12-20 with the owner's approval: the stale "Login" button was removed (no accounts).
+  'components/Navbar.tsx': '82332d7bae22dd401ac0cbd2f5c026e858736296bdfe9ee230d3f90990d21656',
   'public/video/temelin.webm': '81f8cca512f7e9ddfad553fab55f89bc0d262d057678af96f6aa07961d50df9d',
   'public/video/temelin.mov': '1a05766e40bd41b976ba9b44fdf4767ce838765b8c9cfb6a6127ff7a7f5ff0f0',
   'public/video/temelin.jpg': '05f63a17db2e36cbd5784e83a531ba70ce51e365e4971c391c462904b89f6c40',
@@ -26,7 +27,8 @@ describe('the intro is unchanged', () => {
     expect(app).toContain('const [showSplash, setShowSplash] = useState(true);');
     expect(app).toContain('    const timer = setTimeout(() => {\n      setShowSplash(false);\n    }, 4500); \n    return () => clearTimeout(timer);\n  }, []);');
     expect(app).toContain('<div className="intro-legacy"><IntroSplash /></div>');
-    expect(app).toMatch(/<Navbar isLoggedIn=\{!!session\} onLogin=\{openApp\} onLogout=\{leave\} \/>\s*<main className="flex-grow"><HomePage /);
+    expect(app).toMatch(/<Navbar \/>\s*<main className="flex-grow"><HomePage /);
+    expect(readFileSync(resolve(root, 'components/Navbar.tsx'), 'utf8')).not.toMatch(/>\s*Log ?in\s*</i);
   });
   it('the intro keeps its original fonts and global type rules', () => {
     const css = readFileSync(resolve(root, 'index.css'), 'utf8');

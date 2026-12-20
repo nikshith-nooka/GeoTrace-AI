@@ -98,3 +98,13 @@ test('offline, the welcome screen still plays its video after the unchanged 4.5 
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ playing: !v.paused && v.readyState >= 3 && v.currentTime > 0.5, src: v.currentSrc.replace(/^.*\//, '') })), { timeout: 15_000 })
     .toEqual({ playing: true, src: 'temelin.webm' });
 });
+
+test('a returning visitor still gets unknown addresses from the server (so its 404 status), app screens from the cache', async ({ page }) => {
+  await asGuest(page);
+  await open(page, '/dashboard');
+  await installed(page);
+  const unknown = await page.goto(`${BASE}no-such-page`.replace('//', '/'));
+  expect(unknown?.fromServiceWorker()).toBe(false);
+  const screen = await page.goto(`${BASE}map`.replace('//', '/'));
+  expect(screen?.fromServiceWorker()).toBe(true);
+});

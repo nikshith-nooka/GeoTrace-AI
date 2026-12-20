@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { APP_PATHS } from './cloudflare/routes.js';
 
 // Content Security Policy for the production build (see docs/security.md). Only the services the app calls are
 // allowed; the one inline script in index.html (the theme before first paint) is allowed by its hash.
@@ -77,6 +78,9 @@ export default defineConfig({
         globIgnores: ['models/dinov2-small/**'],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024, // the model runtime is 27 MB
         navigateFallback: 'index.html',
+        // Only the app's own screens get the cached page; any other address goes to the network, so it gets the
+        // Worker's real 404 status (not a cached 200), also for people who have visited before.
+        navigateFallbackAllowlist: APP_PATHS.map((p) => new RegExp(`^${p === '/' ? '/' : p + '/?'}$`)),
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           { // Satellite tiles: recently viewed ones only, a small and short-lived cache as normal browser caching.

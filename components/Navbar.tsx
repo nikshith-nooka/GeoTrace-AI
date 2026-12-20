@@ -2,13 +2,8 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-interface NavbarProps {
-  isLoggedIn: boolean;
-  onLogin: () => void;
-  onLogout: () => void;
-}
-
-const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogin, onLogout }) => {
+// Guest-only (no accounts), so the welcome navbar has no sign-in button.
+const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -55,31 +50,6 @@ const Navbar: React.FC<NavbarProps> = ({ isLoggedIn, onLogin, onLogout }) => {
           ))}
         </div>
 
-        <div className="flex items-center gap-6">
-          {isLoggedIn ? (
-            <div className="flex items-center gap-6">
-               <button 
-                  onClick={() => navigate('/dashboard')}
-                  className="text-[10px] font-black uppercase tracking-[0.4em] text-sky-500 hover:text-sky-600 transition-all hidden lg:block"
-               >
-                  Dashboard
-               </button>
-               <button 
-                  onClick={onLogout}
-                  className="px-8 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-black uppercase tracking-[0.4em] text-slate-600 transition-all active:scale-95"
-               >
-                  Logout
-               </button>
-            </div>
-          ) : (
-            <button
-              onClick={onLogin}
-              className="px-10 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[10px] font-black uppercase tracking-[0.4em] transition-all shadow-xl shadow-sky-500/20 active:scale-95"
-            >
-              Login
-            </button>
-          )}
-        </div>
       </div>
     </nav>
   );

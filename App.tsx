@@ -61,8 +61,6 @@ const App: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
-  // Guest-only: the protected welcome navbar keeps its original "Login" button, which now simply opens the app.
-  const session = false;
   const profile = useProfile();
 
   useEffect(() => {
@@ -96,7 +94,6 @@ const App: React.FC = () => {
     navigate(loadProfile().setup === null ? '/setup' : '/dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const leave = () => navigate('/'); // never shown: the navbar's logout button needs a signed-in session
 
   const shell = (page: React.ReactNode, bleed = false) => <AppShell bleed={bleed}><Suspense fallback={<Loading />}>{page}</Suspense></AppShell>;
 
@@ -105,7 +102,7 @@ const App: React.FC = () => {
       <Routes>
         <Route path="/" element={
           <div className="intro-legacy min-h-screen bg-[#010409] text-white flex flex-col selection:bg-sky-500/30 overflow-x-hidden">
-            <Navbar isLoggedIn={!!session} onLogin={openApp} onLogout={leave} />
+            <Navbar />
             <main className="flex-grow"><HomePage onExplore={() => navigate('/map')} onLogin={openApp} /></main>
             <WelcomeFooter />
           </div>
