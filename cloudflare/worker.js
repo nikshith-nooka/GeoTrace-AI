@@ -2,6 +2,7 @@
 // (BIG lists them) and this joins the parts again when one is requested.
 import BIG from './big.json';
 import HEADERS from './headers.json';
+import { isAppPath } from './routes.js';
 
 export default {
   async fetch(request, env) {
@@ -29,10 +30,13 @@ export default {
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404, headers: HEADERS });
     // Files that exist never get here: Cloudflare serves them itself and only calls this worker when nothing matches.
     // A missing file must be a 404, not the app's page: that page would be cached for a year under /assets/.
-    if (/\.[a-z0-9]+$/i.test(url.pathname) && !url.pathname.endsWith('.html')) {
-      return new Response('Not found', { status: 404, headers: HEADERS });
-    }
-    // Any other address is one of the app's own screens.
-    return env.ASSETS.fetch(new Request(new URL('/', url), request));
+    if (/\.[^/]*$/.test(url.pathname)) return new Response('Not found', { status: 404, headers: HEADERS });
+    const app = await env.ASSETS.fetch(new Request(new URL('/', url), request));
+    if (isAppPath(url.pathname)) return app;
+    // An unknown address: the app's page (it shows "There's nothing on this page") with a real 404 status.
+    // no-store, no-transform: never cached, and Cloudflare adds no analytics script to it.
+    const notFound = new Headers(app.headers);
+    notFound.set('Cache-Control', 'no-store, no-transform');
+    return new Response(app.body, { status: 404, headers: notFound });
   },
 };

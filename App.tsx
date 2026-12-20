@@ -1,14 +1,14 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import IntroSplash from './components/IntroSplash';
 import { AppShell, ScreenGuard, resolvedTheme } from './components/AppShell';
 import { ToastProvider } from './components/Toast';
 import { Skeleton } from './components/ui';
-import { continueAsGuest, currentSession, signOut, useSession } from './services/accounts';
 import { loadProfile, useProfile } from './services/profile';
-import AuthPage from './pages/AuthPage';
+import { pageOf, PAGES, titleOf } from './services/pages';
+import { NotFoundPage } from './components/ui';
 import DashboardPage from './pages/DashboardPage';
 
 // Screens load on first visit: the globe (three.js), the charts (Recharts), the on-device models, and the
@@ -23,20 +23,17 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const MorePage = lazy(() => import('./pages/MorePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const DataPage = lazy(() => import('./pages/DataPage'));
+const YourDataPage = lazy(() => import('./pages/YourDataPage'));
 const PhotoPage = lazy(() => import('./pages/PhotoPage'));
 const AskPage = lazy(() => import('./pages/AskPage'));
 const RankingsPage = lazy(() => import('./pages/RankingsPage'));
 const ComparePage = lazy(() => import('./pages/ComparePage'));
 const GuidesPage = lazy(() => import('./pages/GuidesPage'));
 
-// The earlier "login" was a switch kept on the device; treat it as a guest session so nobody is signed out.
-if (localStorage.getItem('geotrace_signed_in') === '1' && !currentSession()) continueAsGuest();
-localStorage.removeItem('geotrace_signed_in');
-
 // While the intro plays, fetch what the first screen will need, so it is ready when the intro ends. The live
 // answers go into the shared request cache, where the screen's own identical request finds them.
 (function warmUp() {
-  const route = window.location.hash.slice(1);
+  const route = window.location.pathname.slice(import.meta.env.BASE_URL.length - 1);
   if (route.startsWith('/map')) {
     loadGlobe().catch(() => {});
     // The globe's picture of the Earth (0.7 to 1.5 MB) would otherwise only start downloading after the intro.
@@ -48,7 +45,7 @@ localStorage.removeItem('geotrace_signed_in');
       img.src = `${import.meta.env.BASE_URL}img/${f}`;
     }
     Promise.all([import('./services/airData'), import('./data/cities')]).then(([a, c]) => a.currentAqiManyWithTime(c.dotCities)).catch(() => {});
-  } else if (route.startsWith('/dashboard') && currentSession()) {
+  } else if (route.startsWith('/dashboard')) {
     Promise.all([import('./services/airData'), import('./services/notify')]).then(([a, n]) => {
       const profile = loadProfile();
       if (profile.homeCity) a.fetchAir(profile.homeCity.lat, profile.homeCity.lng).catch(() => {});
@@ -64,7 +61,8 @@ const App: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
-  const session = useSession();
+  // Guest-only: the protected welcome navbar keeps its original "Login" button, which now simply opens the app.
+  const session = false;
   const profile = useProfile();
 
   useEffect(() => {
@@ -73,6 +71,13 @@ const App: React.FC = () => {
     }, 4500); 
     return () => clearTimeout(timer);
   }, []);
+
+  // Each screen's tab title and description (services/pages.ts).
+  useEffect(() => {
+    const page = pageOf(location.pathname);
+    document.title = titleOf(location.pathname);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', page ? PAGES[page].description : 'There is no GeoTrace screen at this address.');
+  }, [location.pathname]);
 
   // Light or dark theme for the app (the intro and welcome screen are always dark, as before).
   useEffect(() => {
@@ -88,17 +93,12 @@ const App: React.FC = () => {
   }
 
   const openApp = () => {
-    navigate(session ? '/dashboard' : '/signin');
+    navigate(loadProfile().setup === null ? '/setup' : '/dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const leave = () => {
-    signOut();
-    navigate('/');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const leave = () => navigate('/'); // never shown: the navbar's logout button needs a signed-in session
 
   const shell = (page: React.ReactNode, bleed = false) => <AppShell bleed={bleed}><Suspense fallback={<Loading />}>{page}</Suspense></AppShell>;
-  const needsSession = (page: React.ReactNode) => (session ? page : <Navigate to={`/signin?next=${encodeURIComponent(location.pathname)}`} replace />);
 
   return (
     <ToastProvider>
@@ -110,26 +110,24 @@ const App: React.FC = () => {
             <WelcomeFooter />
           </div>
         } />
-        <Route path="/signin" element={<AuthPage mode="signin" />} />
-        <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route path="/setup" element={needsSession(<ScreenGuard path="/setup"><Suspense fallback={<Loading />}><SetupPage /></Suspense></ScreenGuard>)} />
-        <Route path="/dashboard" element={needsSession(shell(<DashboardPage />))} />
+        <Route path="/setup" element={<ScreenGuard path="/setup"><Suspense fallback={<Loading />}><SetupPage /></Suspense></ScreenGuard>} />
+        <Route path="/dashboard" element={shell(<DashboardPage />)} />
         <Route path="/map" element={shell(<GlobePage />, true)} />
-        <Route path="/explore" element={<Navigate to="/map" replace />} />
         <Route path="/search" element={shell(<SearchPage />)} />
-        <Route path="/saved" element={needsSession(shell(<SavedPage />))} />
+        <Route path="/saved" element={shell(<SavedPage />)} />
         <Route path="/data" element={shell(<DataPage />)} />
         <Route path="/rankings" element={shell(<RankingsPage />)} />
         <Route path="/compare" element={shell(<ComparePage />)} />
         <Route path="/guides" element={shell(<GuidesPage />)} />
-        <Route path="/guides/:id" element={shell(<GuidesPage />)} />
+        <Route path="/guides/:id" element={pageOf(location.pathname) ? shell(<GuidesPage />) : shell(<NotFoundPage />)} />
         <Route path="/photo" element={shell(<PhotoPage />)} />
         <Route path="/ask" element={shell(<AskPage />)} />
-        <Route path="/profile" element={needsSession(shell(<ProfilePage />))} />
+        <Route path="/profile" element={shell(<ProfilePage />)} />
+        <Route path="/your-data" element={shell(<YourDataPage />)} />
         <Route path="/settings" element={shell(<SettingsPage />)} />
         <Route path="/about" element={shell(<AboutPage />)} />
         <Route path="/more" element={shell(<MorePage />)} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={shell(<NotFoundPage />)} />
       </Routes>
     </ToastProvider>
   );
