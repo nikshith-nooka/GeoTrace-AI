@@ -60,6 +60,6 @@ Plan: deploy message `commit <hash>`, CI builds for `/`, Dependabot to `main`, P
 
 ## Results (20 December 2026)
 
-- Model: shipped head re-scored on a fresh download (`ml/metrics.py` → `ml/reports/metrics.json`): Commons 90.7% (majority 46.4%, colour statistics 78.4%), SAPID 69.0% (majority 83.0%, colour statistics 38.0%; macro-F1 0.59 vs 0.45 / 0.34). A retrain picked the same setting (`ml/reports/haze_rerun_2026-12-20.json`); the shipped head was kept. Source labels shown on Photo check and on every Ask answer; About lists them with the baselines (numbers imported from the report, README checked by `tests/about.test.ts`).
+- Model: shipped head re-scored on a fresh download (`ml/metrics.py` → `ml/reports/metrics.json`): Commons 90.7% (majority 46.4%, colour statistics 78.3%), SAPID 69.0% (majority 83.0%, colour statistics 38.0%; macro-F1 0.59 vs 0.45 / 0.34). A retrain picked the same setting (`ml/reports/haze_rerun_2026-12-20.json`); the shipped head was kept. Source labels shown on Photo check and on every Ask answer; About lists them with the baselines (numbers imported from the report, README checked by `tests/about.test.ts`).
 - Routes, accounts, UI, deploy: done as planned above. Screenshots of every screen (desktop + Pixel 7, light + dark) were reviewed; one real bug found and fixed (More page icons had no size and filled the screen).
 - Not changed: the protected intro, welcome page and its navbar ("Login" button now opens the app).

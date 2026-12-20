@@ -51,7 +51,7 @@ Re-run on 20 December 2026 from a fresh download (SAPID checksums verified; 97 C
 
 | Test set | Majority ("hazy") | Colour statistics (12 numbers) | Shipped head |
 |---|---|---|---|
-| Commons, 97 photos | 46.4%, macro-F1 0.32 | 78.4%, macro-F1 0.78 | 90.7%, macro-F1 0.91 |
+| Commons, 97 photos | 46.4%, macro-F1 0.32 | 78.3%, macro-F1 0.78 | 90.7%, macro-F1 0.91 |
 | SAPID, 100 photos | 83.0%, macro-F1 0.45 | 38.0%, macro-F1 0.34 | 69.0%, macro-F1 0.59 |
 
 On SAPID the majority baseline has the higher accuracy because 83 of 100 test photos are hazy; the head has the higher macro-F1. All data is real photos (SAPID CC BY 4.0; Commons per-file free licences); nothing synthetic or generated.
