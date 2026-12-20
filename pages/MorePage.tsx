@@ -17,7 +17,7 @@ const MorePage: React.FC = () => {
     <>
       <PageHeader title="More" />
       <ul className="panel divide-y divide-line">
-        {items.map(i => <li key={i.to}><Link to={i.to} className="flex items-center gap-3 px-4 h-14 font-semibold hover:bg-sunken"><i.icon className="text-muted" />{i.label}</Link></li>)}
+        {items.map(i => <li key={i.to}><Link to={i.to} className="flex items-center gap-3 px-4 h-14 font-semibold hover:bg-sunken"><i.icon className="w-5 h-5 text-muted" />{i.label}</Link></li>)}
       </ul>
     </>
   );
