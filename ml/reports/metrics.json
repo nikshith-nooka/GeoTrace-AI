@@ -1,0 +1,62 @@
+{
+ "date": "2026-12-20",
+ "task": "photo looks clear (0) or hazy (1); test split, scored per source",
+ "dataset": {
+  "sapid": "SAPID, Mendeley Data, DOI 10.17632/j654cspb6r.2, CC BY 4.0",
+  "commons": "Wikimedia Commons photos, per-file free licences (ml/data_manifest.json)",
+  "split": "StratifiedGroupKFold(5, seed 42) by session/uploader (ml/prepare.py)"
+ },
+ "shipped_head": "2026-12-14 combined C=0.03",
+ "majority_label": "hazy",
+ "colour_stats_C": 0.01,
+ "test": {
+  "commons": {
+   "counts": {
+    "clear": 52,
+    "hazy": 45
+   },
+   "majority": {
+    "n": 97,
+    "accuracy": 0.4639,
+    "macro_f1": 0.3169,
+    "roc_auc": 0.5
+   },
+   "colour_stats": {
+    "n": 97,
+    "accuracy": 0.7835,
+    "macro_f1": 0.7801,
+    "roc_auc": 0.9363
+   },
+   "shipped_head": {
+    "n": 97,
+    "accuracy": 0.9072,
+    "macro_f1": 0.9058,
+    "roc_auc": 0.9786
+   }
+  },
+  "sapid": {
+   "counts": {
+    "clear": 17,
+    "hazy": 83
+   },
+   "majority": {
+    "n": 100,
+    "accuracy": 0.83,
+    "macro_f1": 0.4536,
+    "roc_auc": 0.5
+   },
+   "colour_stats": {
+    "n": 100,
+    "accuracy": 0.38,
+    "macro_f1": 0.3421,
+    "roc_auc": 0.3643
+   },
+   "shipped_head": {
+    "n": 100,
+    "accuracy": 0.69,
+    "macro_f1": 0.5921,
+    "roc_auc": 0.7222
+   }
+  }
+ }
+}

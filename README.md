@@ -47,12 +47,12 @@ Every number below comes from a script, test or report in this repository, or a 
 |---|---|---|
 | Ask: right note first, unseen test questions | 90.0% (27/30), right note in the top 3: 93.3%, off-topic turned away 6/7 | [MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md), [ml/reports/chat.json](ml/reports/chat.json) |
 | Ask: everyday questions, kept-aside half, right answer overall | 80.8% before, 96.2% after the V2.2 changes (that half has since been seen while tuning) | [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json), `scripts/eval_chat_realistic.ts` |
-| Photo check accuracy | 90.7% on visible haze vs blue sky (97 photos); 69.0% on Good vs Moderate-or-worse air (100 photos), so it is always shown as an estimate | [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md), [ml/reports/haze.json](ml/reports/haze.json) |
+| Photo check accuracy | 90.7% on visible haze vs blue sky (97 photos); 69.0% on Good vs Moderate-or-worse air (100 photos), so it is always shown as an estimate. On SAPID always answering "hazy" scores 83.0%, more than the model (macro-F1 0.45 vs 0.59) | [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md), [ml/reports/haze.json](ml/reports/haze.json), [ml/reports/metrics.json](ml/reports/metrics.json) |
 | Requests in a fixed 11-step session | 19 instead of 24 after the shared cache | [cache-before](docs/reports/cache-before.json), [cache-after](docs/reports/cache-after.json), `scripts/measure_cache.ts` |
 | Nearby places found, 20 cities | 17 of 20 (all from the Nominatim fallback; the Overpass servers were down), median 10.3 s | [docs/reports/places.json](docs/reports/places.json), `scripts/places_check.ts` |
 | Dashboard AQI on screen after opening | 4.6 s, of which 4.5 s is the intro | [docs/reports/perf.json](docs/reports/perf.json) |
 | Offline download (service worker precache) | 86 files, 55.8 MiB, within a 60 MiB budget checked in CI | `scripts/size-budget.mjs` |
-| Tests | 154 unit tests (19 files); 23 end-to-end runs: 14 desktop tests, 9 of them again on a Pixel 7; run in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Tests | 162 unit tests (22 files); 36 end-to-end runs: 26 desktop tests, 10 of them again on a Pixel 7; no retries; run in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | Content Security Policy | 0 violations; every end-to-end test and the smoke test fail on any violation | [docs/security.md](docs/security.md) |
 | Lighthouse (mobile and desktop) | Accessibility, best practices and SEO 100 | Manual check, 15 December 2026 (no report file) |
 | Dependency audit | 0 vulnerabilities in what the browser gets; 4 moderate in build-time tooling | [docs/security.md](docs/security.md#dependency-audit) |
@@ -263,6 +263,15 @@ Measured on 14 December 2026 on an Apple Silicon Mac. Reports: [ml/reports/](ml/
 |---|---|---|---|---|
 | Wikimedia Commons, visible haze vs blue sky | 97 | 90.7% | 0.906 | 0.980 |
 | SAPID, Good vs Moderate or worse (AQI above 50) | 100 | 69.0% | 0.592 | 0.722 |
+
+**Against baselines** ([ml/reports/metrics.json](ml/reports/metrics.json), `ml/metrics.py`, re-run on 20 December 2026 from a fresh download of the data: same splits and counts, the shipped head reproduces 90.7% and 69.0%). Majority = always answer "hazy" (the most common training label); colour statistics = logistic regression on 12 colour and brightness numbers, trained on the same split:
+
+| Test set | Photos | Majority | Colour statistics | Shipped model |
+|---|---|---|---|---|
+| Wikimedia Commons, visible haze vs blue sky | 97 | 46.4% (F1 0.32) | 78.3% (F1 0.78) | 90.7% (F1 0.91) |
+| SAPID, Good vs Moderate or worse | 100 | 83.0% (F1 0.45) | 38.0% (F1 0.34) | 69.0% (F1 0.59) |
+
+On SAPID, always answering "hazy" has higher accuracy (83%) than the model, because 83 of its 100 test photos are hazy; the model's macro-F1 is higher. It cannot reliably tell Good from Moderate air, which is why the app shows an estimate and points to the live AQI.
 
 On SAPID it calls 41% of Good-air photos, 67% of Moderate and 100% of Unhealthy photos hazy. It sees obvious haze well and cannot tell Good from Moderate air, which is why it always shows an estimate and points to the live AQI. Trained on SAPID alone it scored no better than chance on the Commons photos (ROC AUC 0.45).
 

@@ -1,0 +1,203 @@
+{
+ "date": "2026-12-20",
+ "features": "DINOv2-small int8, CLS + mean patch (768)",
+ "labels": "clear = SAPID Good / Commons blue sky; hazy = SAPID Moderate or worse / Commons smog and haze",
+ "grid": [
+  0.001,
+  0.003,
+  0.01,
+  0.03,
+  0.1,
+  0.3,
+  1.0
+ ],
+ "chosen": {
+  "train_set": "combined",
+  "C": 0.03,
+  "val_macro_f1": 0.8043
+ },
+ "val": [
+  {
+   "train_set": "sapid",
+   "C": 0.001,
+   "val_macro_f1": 0.6193
+  },
+  {
+   "train_set": "sapid",
+   "C": 0.003,
+   "val_macro_f1": 0.6278
+  },
+  {
+   "train_set": "sapid",
+   "C": 0.01,
+   "val_macro_f1": 0.6158
+  },
+  {
+   "train_set": "sapid",
+   "C": 0.03,
+   "val_macro_f1": 0.6101
+  },
+  {
+   "train_set": "sapid",
+   "C": 0.1,
+   "val_macro_f1": 0.6205
+  },
+  {
+   "train_set": "sapid",
+   "C": 0.3,
+   "val_macro_f1": 0.6158
+  },
+  {
+   "train_set": "sapid",
+   "C": 1.0,
+   "val_macro_f1": 0.6223
+  },
+  {
+   "train_set": "combined",
+   "C": 0.001,
+   "val_macro_f1": 0.7766
+  },
+  {
+   "train_set": "combined",
+   "C": 0.003,
+   "val_macro_f1": 0.8011
+  },
+  {
+   "train_set": "combined",
+   "C": 0.01,
+   "val_macro_f1": 0.7957
+  },
+  {
+   "train_set": "combined",
+   "C": 0.03,
+   "val_macro_f1": 0.8043
+  },
+  {
+   "train_set": "combined",
+   "C": 0.1,
+   "val_macro_f1": 0.799
+  },
+  {
+   "train_set": "combined",
+   "C": 0.3,
+   "val_macro_f1": 0.7952
+  },
+  {
+   "train_set": "combined",
+   "C": 1.0,
+   "val_macro_f1": 0.7952
+  }
+ ],
+ "counts": {
+  "commons": {
+   "train": {
+    "clear": 157,
+    "hazy": 135
+   },
+   "val": {
+    "clear": 52,
+    "hazy": 45
+   },
+   "test": {
+    "clear": 52,
+    "hazy": 45
+   }
+  },
+  "sapid": {
+   "train": {
+    "clear": 72,
+    "hazy": 207
+   },
+   "val": {
+    "clear": 46,
+    "hazy": 31
+   },
+   "test": {
+    "clear": 17,
+    "hazy": 83
+   }
+  }
+ },
+ "test": {
+  "sapid": {
+   "C": 0.003,
+   "commons": {
+    "n": 97,
+    "accuracy": 0.4639,
+    "macro_f1": 0.4425,
+    "confusion_clear_hazy": [
+     [
+      32,
+      20
+     ],
+     [
+      32,
+      13
+     ]
+    ],
+    "roc_auc": 0.4457
+   },
+   "sapid": {
+    "n": 100,
+    "accuracy": 0.66,
+    "macro_f1": 0.5872,
+    "confusion_clear_hazy": [
+     [
+      12,
+      5
+     ],
+     [
+      29,
+      54
+     ]
+    ],
+    "roc_auc": 0.7782
+   },
+   "sapid_hazy_rate_by_class": {
+    "1_Good": 0.294,
+    "2_Moderate": 0.603,
+    "4_Unhealthy": 1.0
+   }
+  },
+  "combined": {
+   "C": 0.03,
+   "commons": {
+    "n": 97,
+    "accuracy": 0.9072,
+    "macro_f1": 0.9058,
+    "confusion_clear_hazy": [
+     [
+      50,
+      2
+     ],
+     [
+      7,
+      38
+     ]
+    ],
+    "roc_auc": 0.9786
+   },
+   "sapid": {
+    "n": 100,
+    "accuracy": 0.7,
+    "macro_f1": 0.6102,
+    "confusion_clear_hazy": [
+     [
+      11,
+      6
+     ],
+     [
+      24,
+      59
+     ]
+    ],
+    "roc_auc": 0.7222
+   },
+   "sapid_hazy_rate_by_class": {
+    "1_Good": 0.353,
+    "2_Moderate": 0.671,
+    "4_Unhealthy": 1.0
+   }
+  }
+ }
+}

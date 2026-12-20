@@ -45,6 +45,17 @@ Share of SAPID test photos called hazy, by the AQI class they were taken in:
 
 For comparison, the head trained on SAPID alone scored ROC AUC 0.45 on the Commons test photos, no better than chance: SAPID by itself does not teach haze in general.
 
+## Against baselines (`ml/reports/metrics.json`, `ml/metrics.py`)
+
+Re-run on 20 December 2026 from a fresh download (SAPID checksums verified; 97 Commons thumbnails had been re-rendered by Wikimedia, so their bytes differ). Same splits and counts; the shipped head scores 90.7% (Commons) and 69.0% (SAPID) again. A retrain on the fresh download picked the same setting (SAPID + Commons, C = 0.03) and scored 90.7% and 70.0% (`ml/reports/haze_rerun_2026-12-20.json`); the shipped head was kept.
+
+| Test set | Majority ("hazy") | Colour statistics (12 numbers) | Shipped head |
+|---|---|---|---|
+| Commons, 97 photos | 46.4%, macro-F1 0.32 | 78.4%, macro-F1 0.78 | 90.7%, macro-F1 0.91 |
+| SAPID, 100 photos | 83.0%, macro-F1 0.45 | 38.0%, macro-F1 0.34 | 69.0%, macro-F1 0.59 |
+
+On SAPID the majority baseline has the higher accuracy because 83 of 100 test photos are hazy; the head has the higher macro-F1. All data is real photos (SAPID CC BY 4.0; Commons per-file free licences); nothing synthetic or generated.
+
 ## What this means
 
 - On photos where haze is clearly visible or clearly absent, the check is right about 9 times in 10.
