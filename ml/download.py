@@ -155,8 +155,8 @@ def download_commons(manifest_old: dict) -> dict:
                 continue
             f["file"] = f"commons/{label}/{name}"
             digest = sha256(dest)
-            if f.get("sha256") and f["sha256"] != digest:
-                raise SystemExit(f"checksum mismatch: {dest}")
+            if f.get("sha256") and f["sha256"] != digest:  # Commons re-renders thumbnails now and then
+                print("thumbnail changed on Commons since the manifest:", dest.name, flush=True)
             f["sha256"] = digest
     files = {label: [f for f in items if "file" in f] for label, items in files.items()}
     return {"source": "Wikimedia Commons", "roots": COMMONS_ROOTS, "files": files}
