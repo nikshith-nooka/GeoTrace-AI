@@ -5,7 +5,6 @@ import { forecastSeries, hazardsFor, modelGap, next24 } from '../services/airRep
 import { currentPollutants, timesGuideline } from '../services/explore';
 import { NetworkError } from '../services/geoService';
 import { alertFor, formatHour, localiseTimes, saveProfile, useProfile } from '../services/profile';
-import { useSession } from '../services/accounts';
 import { AlertBanner, Advice, AqiBadge, EmptyState, ErrorState, HazardTitle, HourBars, MISSING_TINT, MissingReading, PageHeader, PollutantLink, Skeleton, Source, StaleNote, tint } from '../components/ui';
 import { Briefing } from '../components/Briefing';
 import { PlaceSearch } from '../components/PlaceSearch';
@@ -13,7 +12,6 @@ import { CameraIcon, ChatIcon, GlobeIcon, PinIcon } from '../components/icons';
 
 const DashboardPage: React.FC = () => {
   const profile = useProfile();
-  const session = useSession();
   const home = profile.homeCity;
   const [air, setAir] = useState<(AirData & Freshness) | null>(null);
   const [error, setError] = useState('');
@@ -27,7 +25,6 @@ const DashboardPage: React.FC = () => {
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const who = session?.kind === 'account' ? `, ${session.name.split(' ')[0]}` : '';
 
   const aqi = air ? Math.round(air.current.us_aqi!) : 0;
   const gap = air ? modelGap(air.current) : false; // every pollutant 0: no AQI is shown
@@ -36,7 +33,7 @@ const DashboardPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title={`${greet}${who}`} sub={home ? <>The air in {home.name}, and what it means for you.</> : 'Choose a home place to see its air here every time you open GeoTrace.'} />
+      <PageHeader title={greet} sub={home ? <>The air in {home.name}, and what it means for you.</> : 'Choose a home place to see its air here every time you open GeoTrace.'} />
 
       {!home && (
         <EmptyState icon={<PinIcon className="w-6 h-6" />} title="No home place yet" body="Search for your city or use your location. You can change it any time in Settings."

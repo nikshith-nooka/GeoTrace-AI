@@ -4,7 +4,6 @@ import { fetchAirMany, NetworkError, type AirLite } from '../services/airData';
 import { briefingFor } from '../services/briefing';
 import { alertForPlace, placesToWatch, type Watched } from '../services/notify';
 import { ACTIVITIES, formatHour, saveProfile, useProfile, type Activity } from '../services/profile';
-import { useSession } from '../services/accounts';
 import { category, modelGap } from '../services/aqi';
 import { AqiBadge, EmptyState, ErrorState, Skeleton, StaleNote } from './ui';
 import { AlertIcon, BellIcon, BookmarkIcon, GlobeIcon, PinIcon } from './icons';
@@ -16,7 +15,6 @@ type State = { places: Watched[]; airs: AirLite[]; at: number; stale: boolean } 
 /** The personal daily briefing for the home place and every saved place, with in-app forecast alerts. */
 export const Briefing: React.FC = () => {
   const profile = useProfile();
-  const session = useSession();
   const [state, setState] = useState<State>(null);
 
   const load = useCallback(async () => {
@@ -29,7 +27,7 @@ export const Briefing: React.FC = () => {
       setState({ error: e instanceof NetworkError ? e.message : 'The forecasts for your places could not be loaded.' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, profile.homeCity, profile.alertAt]);
+  }, [profile.homeCity, profile.alertAt]);
   useEffect(() => { load(); }, [load]);
 
   const t = (s: string) => formatHour(s, profile.clock);
@@ -89,7 +87,7 @@ export const Briefing: React.FC = () => {
               {b && (b.best && b.worst ? (
                 <p className="text-[15px]">{b.day === 'tomorrow' ? 'Tomorrow: cleanest' : 'Cleanest'} around <strong>{t(b.best.time.slice(11, 16))}</strong> (AQI {b.best.aqi}), worst around <strong>{t(b.worst.time.slice(11, 16))}</strong> (AQI {b.worst.aqi}).</p>
               ) : <p className="text-sm text-muted">No forecast hours came back for the rest of today.</p>)}
-              {b?.line && <div className="rounded-xl bg-sunken px-3 py-2.5"><p className="font-semibold text-[15px]">{b.line}</p><p className="text-sm text-muted mt-0.5">{b.advice}</p></div>}
+              {b?.line && <div className="rounded-md bg-sunken px-3 py-2.5"><p className="font-semibold text-[15px]">{b.line}</p><p className="text-sm text-muted mt-0.5">{b.advice}</p></div>}
               {b && profile.activity && !b.window && <p className="text-sm text-muted">No {ACTIVITIES.find(a => a.id === profile.activity)!.ranges.length > 1 ? 'commuting' : 'daytime'} hours are left in the forecast for this.</p>}
               {p.note && <p className="text-sm text-muted italic">{p.note}</p>}
             </li>

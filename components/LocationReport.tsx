@@ -5,7 +5,7 @@ import { nearbyFacilities, NetworkError } from '../services/geoService';
 import { WHO } from '../services/aqi';
 import { timesGuideline } from '../services/explore';
 import { alertFor, formatDistance, formatHour, localiseTimes, useProfile } from '../services/profile';
-import { findSaved, removePlace, savePlace, useSession } from '../services/accounts';
+import { findSaved, removePlace, savePlace } from '../services/accounts';
 import { AlertBanner, Advice, AqiBadge, ErrorState, HazardTitle, HourBars, MISSING_TINT, MissingReading, PollutantLink, Skeleton, Source, StaleNote, tint } from './ui';
 import { BookmarkFilledIcon, BookmarkIcon, ChartIcon, CrossIcon, LeafIcon } from './icons';
 import { useToast } from './Toast';
@@ -31,13 +31,12 @@ export const LocationReport: React.FC<Props> = ({ result, coords, onFacilitiesFo
   const [placesError, setPlacesError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [imgOk, setImgOk] = useState(true);
-  const session = useSession();
   const [savedId, setSavedId] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
     findSaved(coords).then(s => live && setSavedId(s?.id ?? null)).catch(() => {});
     return () => { live = false; };
-  }, [coords.lat, coords.lng, session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [coords.lat, coords.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setFacilities(result.facilities); setPlacesState(result.facilitiesPending ? 'loading' : 'idle'); setImgOk(true); }, [result]);
   useEffect(() => {

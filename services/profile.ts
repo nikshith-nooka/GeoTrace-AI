@@ -7,12 +7,12 @@
 //   theme         -> light, dark or follow the system; mapTheme -> day or night globe imagery (auto follows theme)
 //   activity      -> what the person does outdoors (optional): the dashboard briefing finds the best window for it
 //   notify        -> browser notifications when a forecast reaches the alert level, only while the app is open
-// Settings belong to the signed-in owner (an account or the guest). With nobody signed in, the defaults apply.
+// Settings belong to the guest of this browser (there are no accounts).
 // Health text is general public guidance (US EPA AQI guidance, EPA-454/B-24-002), never a diagnosis.
 import { useSyncExternalStore } from 'react';
 import type { Place } from '../types';
 import { band, level } from './aqi';
-import { currentOwner, PROFILE_PREFIX, subscribeSession } from './accounts';
+import { OWNER, PROFILE_PREFIX } from './accounts';
 
 export type Sensitivity = 'asthma' | 'heart' | 'children' | 'older' | 'pregnant' | 'outdoor';
 export type Theme = 'system' | 'light' | 'dark';
@@ -80,41 +80,30 @@ export function parseProfile(raw: unknown): Profile {
   };
 }
 
-let current: { owner: string | null; profile: Profile } | null = null;
+let current: Profile | null = null;
 const listeners = new Set<() => void>();
+const KEY = PROFILE_PREFIX + OWNER;
 
 export function loadProfile(): Profile {
-  const owner = currentOwner();
-  if (!current || current.owner !== owner) {
-    let profile = { ...DEFAULT_PROFILE };
-    if (owner) {
-      try { profile = parseProfile(JSON.parse(localStorage.getItem(PROFILE_PREFIX + owner) || 'null')); } catch { /* defaults */ }
-    }
-    current = { owner, profile };
+  if (!current) {
+    try { current = parseProfile(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { current = { ...DEFAULT_PROFILE }; }
   }
-  return current.profile;
+  return current;
 }
 
-/** Saves changes for the signed-in owner. With nobody signed in, changes last for this visit only. */
+/** Saves changes in this browser. */
 export function saveProfile(patch: Partial<Profile>): Profile {
-  const owner = currentOwner();
   const profile = parseProfile({ ...loadProfile(), ...patch });
-  current = { owner, profile };
-  if (owner) {
-    try { localStorage.setItem(PROFILE_PREFIX + owner, JSON.stringify(profile)); } catch { /* storage full or blocked: keep it for this visit */ }
-  }
+  current = profile;
+  try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* storage full or blocked: keep it for this visit */ }
   listeners.forEach(l => l());
   return profile;
 }
 
-/** For tests: forget the in-memory copy so the next read comes from storage. */
-export function resetProfileCache() { current = null; }
+/** For tests, and after "delete everything": forget the in-memory copy so the next read comes from storage. */
+export function resetProfileCache() { current = null; listeners.forEach(l => l()); }
 
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  const off = subscribeSession(l); // a different person signing in means different settings
-  return () => { listeners.delete(l); off(); };
-};
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useProfile = () => useSyncExternalStore(subscribe, loadProfile, loadProfile);
 
 // ---------- Guidance for the person ----------

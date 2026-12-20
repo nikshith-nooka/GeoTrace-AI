@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { currentAqiManyWithTime } from '../services/airData';
 import { categoryCounts, filterWorld, worldRows } from '../services/explore';
-import { clearHistory, listPlaces, removePlace, savePlace, useSession, type SavedPlace } from '../services/accounts';
+import { clearHistory, listPlaces, removePlace, savePlace, type SavedPlace } from '../services/accounts';
 import { dotCities, REGIONS, type Region } from '../data/cities';
 import type { Place } from '../types';
 import { PlaceSearch } from '../components/PlaceSearch';
@@ -16,7 +16,6 @@ const mapLink = (p: Place) => `/map?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(
 /** Find a place, see recent searches, and compare the 50 globe cities right now. */
 const SearchPage: React.FC = () => {
   const navigate = useNavigate();
-  const session = useSession();
   const toast = useToast();
   const [recent, setRecent] = useState<SavedPlace[]>([]);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
@@ -29,7 +28,7 @@ const SearchPage: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
 
   const loadMine = useCallback(() => { listPlaces('history').then(setRecent); listPlaces('saved').then(setSaved); }, []);
-  useEffect(loadMine, [session, loadMine]);
+  useEffect(loadMine, [loadMine]);
   useEffect(() => {
     setError(false); setAqis(null);
     currentAqiManyWithTime(dotCities).then(r => { setAqis(r.aqis); setMissing(r.missing); setFresh({ at: r.fetchedAt, stale: r.stale }); }).catch(() => setError(true));
@@ -64,9 +63,9 @@ const SearchPage: React.FC = () => {
             <button onClick={dropAllRecent} className="btn btn-ghost btn-sm">Clear all</button>
           </div>
           <ul className="flex flex-wrap gap-2">{recent.slice(0, 10).map(p => (
-            <li key={p.id} className="inline-flex items-stretch rounded-xl border border-line bg-surface max-w-[20rem]">
+            <li key={p.id} className="inline-flex items-stretch rounded-md border border-line bg-surface max-w-[20rem]">
               <Link to={mapLink(p)} className="inline-flex items-center gap-2 pl-3 pr-2 h-9 text-sm font-semibold min-w-0 hover:text-brand"><ClockIcon className="w-4 h-4 shrink-0 text-muted" /><span className="truncate">{p.name}</span></Link>
-              <button onClick={() => dropRecent(p)} className="px-2 text-muted hover:text-danger border-l border-line rounded-r-xl" aria-label={`Remove ${p.name} from recent searches`}><CloseIcon className="w-3.5 h-3.5" /></button>
+              <button onClick={() => dropRecent(p)} className="px-2 text-muted hover:text-danger border-l border-line rounded-r-md" aria-label={`Remove ${p.name} from recent searches`}><CloseIcon className="w-3.5 h-3.5" /></button>
             </li>
           ))}</ul>
         </section>

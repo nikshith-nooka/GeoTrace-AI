@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alertForPlace, notifyOnce, placesToWatch } from '../services/notify';
-import { createAccount, resetSessionCache, savePlace, updatePlace } from '../services/accounts';
+import { savePlace, updatePlace } from '../services/accounts';
 import { DEFAULT_PROFILE } from '../services/profile';
 import { db } from '../services/db';
 import type { AirLite } from '../services/airData';
 
-beforeEach(async () => { localStorage.clear(); resetSessionCache(); await db.accounts.clear(); await db.places.clear(); });
+beforeEach(async () => { localStorage.clear(); await db.places.clear(); });
 afterEach(() => vi.unstubAllGlobals());
 
 const lite = (now: number | null, later: number[]): AirLite => {
@@ -16,7 +16,6 @@ const lite = (now: number | null, later: number[]): AirLite => {
 
 describe('forecast alerts per place', () => {
   it('watches home first, then saved places, each with its own alert level', async () => {
-    await createAccount('a@example.com', 'A', 'password-1');
     const home = await savePlace({ name: 'Home town', lat: 10, lng: 10 });
     const work = await savePlace({ name: 'Office', lat: 20, lng: 20 });
     await updatePlace(work.id, { alertAt: 51, label: 'Work' });

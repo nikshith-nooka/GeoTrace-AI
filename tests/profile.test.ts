@@ -1,11 +1,10 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { continueAsGuest, createAccount, resetSessionCache, signOut } from '../services/accounts';
 import { db } from '../services/db';
 import { alertFor, DEFAULT_PROFILE, formatDistance, formatHour, HEALTH_NOTE, loadProfile, localiseTimes, parseProfile, personalAdvice, resetProfileCache, saveProfile } from '../services/profile';
 import { lastPlace } from '../services/geoService';
 
-beforeEach(async () => { localStorage.clear(); resetSessionCache(); resetProfileCache(); await db.accounts.clear(); await db.places.clear(); });
+beforeEach(async () => { localStorage.clear(); resetProfileCache(); await db.places.clear(); });
 
 describe('stored settings', () => {
   it('drops malformed values instead of breaking a screen', () => {
@@ -13,26 +12,13 @@ describe('stored settings', () => {
     const p = parseProfile({ homeCity: { name: 'X', lat: 200, lng: 0 }, sensitivities: ['asthma', 'nonsense', 'asthma'], distance: 'yards', clock: '12h', alertAt: 77, theme: 'neon', mapTheme: 'night', setup: 'done' });
     expect(p).toMatchObject({ homeCity: null, sensitivities: ['asthma'], distance: 'km', clock: '12h', alertAt: 101, theme: 'system', mapTheme: 'night', setup: 'done' });
   });
-  it('keeps settings per person: a guest and an account do not share them', async () => {
-    continueAsGuest();
+  it('keeps settings in this browser, with no sign-in', () => {
     saveProfile({ sensitivities: ['children'], alertAt: 51 });
-    await createAccount('a@example.com', 'Asha', 'password-1');
-    expect(loadProfile().sensitivities).toEqual([]);
-    saveProfile({ homeCity: { name: 'Pune', lat: 18.52, lng: 73.86 } });
-    continueAsGuest();
-    expect(loadProfile()).toMatchObject({ sensitivities: ['children'], alertAt: 51, homeCity: null });
     resetProfileCache();
-    expect(loadProfile().alertAt).toBe(51); // read back from storage
-  });
-  it('with nobody signed in, changes last for this visit only', () => {
-    signOut();
-    saveProfile({ clock: '12h' });
-    expect(loadProfile().clock).toBe('12h');
-    resetProfileCache();
-    expect(loadProfile().clock).toBe('24h');
+    expect(loadProfile()).toMatchObject({ sensitivities: ['children'], alertAt: 51 }); // read back from storage
+    expect(localStorage.getItem('geotrace_profile_v1:guest')).toContain('"alertAt":51');
   });
   it('the home city becomes the chat and dashboard default place', () => {
-    continueAsGuest();
     expect(lastPlace().name).toBe('New Delhi');
     saveProfile({ homeCity: { name: 'Lima, Peru', lat: -12.05, lng: -77.04 } });
     expect(lastPlace()).toEqual({ name: 'Lima, Peru', lat: -12.05, lng: -77.04 });

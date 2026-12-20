@@ -43,4 +43,4 @@ export const RefreshIcon = I(<><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20
 export const TrashIcon = I(<><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" /></>);
 export const SendIcon = I(<path d="M4 12 20 4l-5 16-3-7z" />);
 export const ClockIcon = I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
-export const LogOutIcon = I(<><path d="M10 5H5v14h5" /><path d="M14 8l4 4-4 4M18 12H9" /></>);
+export const DatabaseIcon = I(<><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>);

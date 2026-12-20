@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { fetchAirMany } from '../services/airData';
 import { category } from '../services/aqi';
-import { useSession } from '../services/accounts';
 import { alertForPlace, notifyOnce, notifyPermission, placesToWatch } from '../services/notify';
 import { formatHour, useProfile } from '../services/profile';
 
@@ -14,9 +13,8 @@ const EVERY_MS = 30 * 60_000;
  */
 export function AlertWatcher() {
   const profile = useProfile();
-  const session = useSession();
   useEffect(() => {
-    if (!session || !profile.notify || notifyPermission() !== 'granted') return;
+    if (!profile.notify || notifyPermission() !== 'granted') return;
     let live = true;
     const check = async () => {
       try {
@@ -36,6 +34,6 @@ export function AlertWatcher() {
     const timer = setInterval(check, EVERY_MS);
     return () => { live = false; clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, profile.notify, profile.alertAt, profile.homeCity, profile.clock]);
+  }, [profile.notify, profile.alertAt, profile.homeCity, profile.clock]);
   return null;
 }

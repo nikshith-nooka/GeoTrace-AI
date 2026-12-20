@@ -1,12 +1,9 @@
-// Location privacy, local accounts and "Delete my data". See docs/security.md for the threat model.
+// Location privacy, no accounts, and "Delete everything". See docs/security.md for the threat model.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../services/db';
-import {
-  addHistory, continueAsGuest, createAccount, deleteMyData, FREE_TRIES, MAP_CACHES, resetSessionCache, resetSignInTries,
-  savePlace, signIn, signInWait, signOut, updatePlace,
-} from '../services/accounts';
+import { addHistory, deleteMyData, MAP_CACHES, savePlace, updatePlace } from '../services/accounts';
 import { saveProfile } from '../services/profile';
 import { rememberPlace } from '../services/geoService';
 import { compareQuery } from '../services/discover';
@@ -18,8 +15,8 @@ const root = resolve(__dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
 const appFiles = ['services', 'pages', 'components'].flatMap(d => readdirSync(join(root, d)).map(f => `${d}/${f}`)).concat('App.tsx', 'index.tsx');
 
-beforeEach(async () => { localStorage.clear(); resetSessionCache(); resetSignInTries(); await Promise.all([db.accounts.clear(), db.places.clear(), db.scans.clear()]); });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); signOut(); });
+beforeEach(async () => { localStorage.clear(); await Promise.all([db.places.clear(), db.scans.clear()]); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('location', () => {
   it('is asked for only from the two "use my location" buttons, never at start-up or in the background', () => {
@@ -63,38 +60,18 @@ describe('location', () => {
   });
 });
 
-describe('local accounts', () => {
-  it('give every account its own salt and never store the password', async () => {
-    await createAccount('a@example.com', 'A', 'same password 1');
-    await createAccount('b@example.com', 'B', 'same password 1');
-    const [a, b] = await db.accounts.toArray();
-    expect(a.salt).not.toBe(b.salt);
-    expect(a.hash).not.toBe(b.hash);
-    const everything = JSON.stringify([await db.accounts.toArray(), await db.places.toArray(), Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => [localStorage.key(i), localStorage.getItem(localStorage.key(i)!)]))]);
-    expect(everything).not.toContain('same password 1');
-  });
-  it('make people wait after 3 wrong passwords, even when the next one is right', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    await createAccount('c@example.com', 'C', 'right password');
-    signOut();
-    for (let i = 0; i < FREE_TRIES; i++) await expect(signIn('c@example.com', 'wrong')).rejects.toThrow(/do not match/);
-    await expect(signIn('c@example.com', 'right password')).rejects.toThrow(/wait 5 seconds/);
-    vi.setSystemTime(Date.now() + 5000);
-    expect(await signIn('C@example.com ', 'right password')).toMatchObject({ kind: 'account', email: 'c@example.com' });
-    expect([1, 2, 3, 4, 5, 20].map(signInWait)).toEqual([0, 0, 5000, 10_000, 20_000, 300_000]);
+describe('no accounts', () => {
+  it('has no sign-in, password or account code left in the app', () => {
+    for (const f of appFiles) expect(read(f), f).not.toMatch(/createAccount|signIn\(|deriveBits|type="password"/);
+    expect(db.tables.map(t => t.name).sort()).toEqual(['http', 'places', 'scans']);
   });
 });
 
 describe('Delete my data', () => {
-  it('leaves nothing of the person behind: account, places, alerts, settings, saved answers and map pictures', async () => {
+  it('leaves nothing behind: places, alerts, settings, saved answers and map pictures', async () => {
     const deleted: string[] = [];
     vi.stubGlobal('caches', { delete: vi.fn(async (n: string) => { deleted.push(n); return true; }) });
-    // Someone else on this device, who must be left alone.
-    await createAccount('other@example.com', 'Other', 'password-other');
-    await savePlace({ name: 'Their place', lat: 1, lng: 1 });
-    signOut();
-    // The person, with one of everything.
-    await createAccount('me@example.com', 'Me', 'password-me');
+    // One of everything.
     const home = { name: 'Home street', lat: 12.9716, lng: 77.5946 };
     saveProfile({ homeCity: home, alertAt: 151, notify: true, sensitivities: ['asthma'] });
     const p = await savePlace(home);
@@ -112,23 +89,21 @@ describe('Delete my data', () => {
     // Walk all of localStorage: nothing personal may remain.
     const left = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!);
     const text = left.map(k => `${k}=${localStorage.getItem(k)}`).join('\n');
-    expect(left.filter(k => !['geotrace_install_dismissed'].includes(k))).toEqual([]);
-    expect(text).not.toMatch(/Home street|Office|12\.97|me@example/);
+    expect(left).toEqual([]);
+    expect(text).not.toMatch(/Home street|Office|12\.97/);
     // Walk every IndexedDB table.
     const tables = Object.fromEntries(await Promise.all(db.tables.map(async t => [t.name, await t.toArray()] as const)));
-    expect(Object.keys(tables).sort()).toEqual(['accounts', 'http', 'places', 'scans']);
-    expect(tables.accounts.map(a => (a as { email: string }).email)).toEqual(['other@example.com']);
-    expect(tables.places.map(r => (r as { name: string }).name)).toEqual(['Their place']);
+    expect(Object.keys(tables).sort()).toEqual(['http', 'places', 'scans']);
+    expect(tables.places).toEqual([]);
     expect(tables.scans).toEqual([]);
     expect(tables.http).toEqual([]);
     expect(httpCacheStats().entries).toBe(0);
-    expect(JSON.stringify(tables)).not.toMatch(/Home street|Office|me@example|my flat/);
+    expect(JSON.stringify(tables)).not.toMatch(/Home street|Office|my flat/);
     expect(deleted.sort()).toEqual([...MAP_CACHES].sort());
   });
-  it('can keep the map pictures, and clears a guest the same way', async () => {
+  it('can keep the map pictures', async () => {
     const del = vi.fn(async () => true);
     vi.stubGlobal('caches', { delete: del });
-    continueAsGuest();
     await savePlace({ name: 'Guest spot', lat: 5, lng: 5 });
     saveProfile({ homeCity: { name: 'Guest home', lat: 5, lng: 5 } });
     await deleteMyData({ keepMapPictures: true });
