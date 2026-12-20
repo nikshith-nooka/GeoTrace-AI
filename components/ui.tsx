@@ -52,6 +52,27 @@ export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = (
   </div>
 );
 
+/** Every error shows a warning icon with its words, never colour alone. */
+export const ErrorText: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
+  <p role="alert" className={`flex items-start gap-2 text-danger font-semibold ${className}`}>
+    <AlertIcon className="w-5 h-5 mt-0.5 shrink-0" />
+    <span>{children}</span>
+  </p>
+);
+
+/** Any address that is not a GeoTrace screen. The Worker sends it with a 404 status (cloudflare/worker.js). */
+export const NotFoundPage: React.FC = () => (
+  <div className="max-w-xl pt-6 space-y-4">
+    <p className="font-mono text-sm text-muted">404</p>
+    <h1 className="h-page">There's nothing on this page</h1>
+    <p className="text-muted">The address may be mistyped, or the page has moved. GeoTrace has no sign-in or admin pages: everything you keep is in this browser.</p>
+    <div className="flex flex-wrap gap-2">
+      <Link to="/dashboard" className="btn btn-primary">Go to the dashboard</Link>
+      <Link to="/more" className="btn btn-secondary">All screens</Link>
+    </div>
+  </div>
+);
+
 /** A radio group drawn as buttons. Keyboard: Tab into the group, arrows move, as native radios do. */
 export function Segmented<T extends string | number>({ label, value, options, onChange, name }: {
   label: string; name: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
@@ -59,7 +80,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
   return (
     <fieldset>
       <legend className="label">{label}</legend>
-      <div className="inline-flex flex-wrap rounded-xl bg-sunken p-1 gap-1">
+      <div className="inline-flex flex-wrap rounded-md bg-sunken p-1 gap-1">
         {options.map(o => (
           <label key={String(o.value)} className={`relative cursor-pointer rounded-lg px-3.5 h-9 inline-flex items-center text-sm font-semibold transition-colors ${value === o.value ? 'bg-surface text-ink shadow-lift' : 'text-muted hover:text-ink'}`}>
             <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />

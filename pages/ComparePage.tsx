@@ -12,7 +12,7 @@ import { PlaceSearch } from '../components/PlaceSearch';
 import { DailyTrend } from '../components/charts';
 import { AqiBadge, EmptyState, ErrorState, HourBars, PageHeader, PollutantLink, Skeleton, StaleNote } from '../components/ui';
 import { useToast } from '../components/Toast';
-import { CheckIcon, CloseIcon, LayersIcon, PlusIcon } from '../components/icons';
+import { AlertIcon, CheckIcon, CloseIcon, LayersIcon, PlusIcon } from '../components/icons';
 
 type Now = { air: AirData & Freshness } | { error: string } | null;
 type History = { days: { date: string; aqi: number }[][]; at: number; stale: boolean } | { error: string } | null;
@@ -46,7 +46,7 @@ const ComparePage: React.FC = () => {
     setPlaces([...places, p]);
   };
   const remove = (i: number) => setPlaces(places.filter((_, j) => j !== i));
-  const link = `${location.origin}${location.pathname}#/compare?${key}`;
+  const link = `${location.origin}${import.meta.env.BASE_URL}compare?${key}`;
   const share = async () => {
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Air quality comparison', url: link });
@@ -65,7 +65,7 @@ const ComparePage: React.FC = () => {
 
       <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Places in the comparison">
         {places.map((p, i) => (
-          <span key={p.name + p.lat} className="inline-flex items-center rounded-xl border border-line bg-surface h-9 pl-3 text-sm font-semibold max-w-[18rem]">
+          <span key={p.name + p.lat} className="inline-flex items-center rounded-md border border-line bg-surface h-9 pl-3 text-sm font-semibold max-w-[18rem]">
             <span className="truncate">{p.name}</span>
             <button onClick={() => remove(i)} className="px-2 h-full text-muted hover:text-danger" aria-label={`Remove ${p.name} from the comparison`}><CloseIcon className="w-3.5 h-3.5" /></button>
           </span>
@@ -95,7 +95,7 @@ const ComparePage: React.FC = () => {
                 return (
                   <tr key={p.name + p.lat}>
                     <td className="pl-4 font-semibold"><Link to={`/map?lat=${p.lat.toFixed(4)}&lng=${p.lng.toFixed(4)}&name=${encodeURIComponent(p.name)}`} className="hover:underline">{p.name}</Link></td>
-                    <td>{!n ? <Skeleton className="h-6 w-24" /> : 'error' in n ? <span className="text-sm text-danger">{n.error}</span> : gap ? <span className="text-sm text-muted">Data probably missing</span>
+                    <td>{!n ? <Skeleton className="h-6 w-24" /> : 'error' in n ? <span className="inline-flex items-start gap-1.5 text-sm text-danger"><AlertIcon className="w-4 h-4 mt-0.5 shrink-0" />{n.error}</span> : gap ? <span className="text-sm text-muted">Data probably missing</span>
                       : <span className="inline-flex items-center gap-2"><strong className="font-display text-xl">{Math.round(air!.current.us_aqi!)}</strong><AqiBadge aqi={air!.current.us_aqi!} short className="text-sm text-muted" /></span>}</td>
                     <td className="pr-4 text-sm text-muted">{air ? `${formatHour(air.current.time.slice(11, 16), profile.clock)} local, CAMS via Open-Meteo` : ''}</td>
                   </tr>

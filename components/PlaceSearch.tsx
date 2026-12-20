@@ -5,7 +5,7 @@ import { listPlaces } from '../services/accounts';
 import { dotCities } from '../data/cities';
 import type { Place } from '../types';
 import { BookmarkIcon, ClockIcon, LocateIcon, MagnifyingGlassIcon, PinIcon } from './icons';
-import { Spinner } from './ui';
+import { ErrorText, Spinner } from './ui';
 
 type Suggestion = Place & { from: 'saved' | 'recent' | 'city' | 'search' };
 
@@ -122,7 +122,7 @@ export const PlaceSearch: React.FC<{ onPick: (p: Place) => void; placeholder?: s
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {error && <ErrorText className="mt-2 text-sm">{error}</ErrorText>}
     </div>
   );
 };

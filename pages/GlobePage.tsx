@@ -165,7 +165,7 @@ const GlobePage: React.FC = () => {
 
   const sheet = panel && (
     <aside aria-labelledby={titleId} className={`absolute z-30 bg-surface text-ink shadow-float flex flex-col overflow-hidden
-      inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4 h-[78dvh] rounded-t-2xl md:inset-x-auto md:top-4 md:right-4 md:h-auto md:w-[420px] md:rounded-card border border-line sheet-in`}>
+      inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4 h-[78dvh] rounded-t-lg md:inset-x-auto md:top-4 md:right-4 md:h-auto md:w-[420px] md:rounded-card border border-line sheet-in`}>
       <div className="md:hidden mx-auto mt-2 h-1.5 w-10 rounded-full bg-line" aria-hidden="true" />
       <button onClick={close} className="absolute top-3 right-3 z-10 btn btn-secondary btn-icon h-9 w-9 shadow-lift" aria-label="Close the report"><CloseIcon className="w-4 h-4" /></button>
       <div className="flex-1 overflow-y-auto app-scroll">
@@ -238,7 +238,7 @@ const GlobePage: React.FC = () => {
       </div>
       <div className={`absolute z-20 right-3 ${panel ? "top-16" : "top-16 lg:top-3"} flex gap-2 ${panel && !mobile ? 'md:right-[448px]' : ''} ${panel && mobile ? 'hidden' : ''}`}>
         {webgl && (
-          <div className="inline-flex rounded-xl bg-surface border border-line shadow-lift p-1" role="group" aria-label="View">
+          <div className="inline-flex rounded-md bg-surface border border-line shadow-lift p-1" role="group" aria-label="View">
             <button onClick={() => setView('globe')} aria-pressed={view === 'globe'} className={`btn btn-sm h-8 ${view === 'globe' ? 'bg-sunken' : 'btn-ghost'}`}><GlobeIcon className="w-4 h-4" />Globe</button>
             <button onClick={() => setView('list')} aria-pressed={view === 'list'} className={`btn btn-sm h-8 ${view === 'list' ? 'bg-sunken' : 'btn-ghost'}`}><ListIcon className="w-4 h-4" />List</button>
           </div>

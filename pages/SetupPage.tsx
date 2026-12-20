@@ -46,7 +46,7 @@ const SetupPage: React.FC = () => {
           {SENSITIVITIES.map(s => {
             const on = draft.sensitivities.includes(s.id);
             return (
-              <label key={s.id} className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${on ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:bg-sunken'}`}>
+              <label key={s.id} className={`flex items-start gap-3 p-3.5 rounded-md border cursor-pointer transition-colors ${on ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:bg-sunken'}`}>
                 <input type="checkbox" className="sr-only peer" checked={on} onChange={() => toggle(s.id)} />
                 <span className={`mt-0.5 w-5 h-5 rounded-md border grid place-items-center shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-brand ${on ? 'bg-brand border-brand text-on-brand' : 'border-line'}`}>{on && <CheckIcon className="w-3.5 h-3.5" />}</span>
                 <span><span className="block font-semibold">{s.label}</span><span className="text-sm text-muted">{s.hint}</span></span>
@@ -73,7 +73,7 @@ const SetupPage: React.FC = () => {
         <fieldset className="space-y-2">
           <legend className="sr-only">Alert level</legend>
           {ALERT_LEVELS.map(a => (
-            <label key={a.aqi} className={`flex items-center gap-3 p-3.5 rounded-xl border cursor-pointer ${draft.alertAt === a.aqi ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:bg-sunken'}`}>
+            <label key={a.aqi} className={`flex items-center gap-3 p-3.5 rounded-md border cursor-pointer ${draft.alertAt === a.aqi ? 'border-brand bg-brand/5' : 'border-line bg-surface hover:bg-sunken'}`}>
               <input type="radio" name="alert" className="accent-[rgb(var(--brand))] w-4 h-4" checked={draft.alertAt === a.aqi} onChange={() => set({ alertAt: a.aqi })} />
               <span><span className="block font-semibold">{a.label}</span><span className="text-sm text-muted">{a.hint}</span></span>
             </label>

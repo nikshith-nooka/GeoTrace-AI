@@ -1,10 +1,9 @@
 import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useSession } from '../services/accounts';
 import { AlertWatcher } from './AlertWatcher';
 import { PwaPrompts } from './PwaPrompts';
 import { saveProfile, useProfile } from '../services/profile';
-import { BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, GaugeIcon, GlobeIcon, InfoIcon, LayersIcon, LeafIcon, ListIcon, MenuIcon, MoonIcon, SearchListIcon, SettingsIcon, SunIcon, UserIcon } from './icons';
+import { AlertIcon, BookmarkIcon, CameraIcon, ChartIcon, ChatIcon, DatabaseIcon, GaugeIcon, GlobeIcon, InfoIcon, LayersIcon, LeafIcon, ListIcon, MenuIcon, SearchListIcon, SettingsIcon, UserIcon } from './icons';
 
 export const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: GaugeIcon },
@@ -35,23 +34,24 @@ export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) =
 export const resolvedTheme = (t: 'system' | 'light' | 'dark') =>
   t === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
 
+/** Auto (follow the device), light or dark. Saved in this browser with the other settings. */
 export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
   const { theme } = useProfile();
-  const dark = resolvedTheme(theme) === 'dark';
   return (
-    <button onClick={() => saveProfile({ theme: dark ? 'light' : 'dark' })} className={`btn btn-ghost btn-icon ${className}`}
-      aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'} title={theme === 'system' ? 'Following your system theme' : undefined}>
-      {dark ? <SunIcon /> : <MoonIcon />}
-    </button>
+    <div role="radiogroup" aria-label="Theme" className={`inline-flex gap-0.5 rounded-md border border-line bg-sunken p-0.5 ${className}`}>
+      {([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={theme === v} onClick={() => saveProfile({ theme: v })}
+          className={`rounded px-2 h-7 text-xs font-semibold ${theme === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>{label}</button>
+      ))}
+    </div>
   );
 };
 
 const item = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 h-10 px-3 rounded-lg text-[15px] font-semibold transition-colors ${isActive ? 'bg-brand/10 text-brand' : 'text-muted hover:text-ink hover:bg-sunken'}`;
+  `flex items-center gap-3 h-10 px-3 rounded-md text-[15px] font-semibold transition-colors ${isActive ? 'bg-brand/10 text-brand' : 'text-muted hover:text-ink hover:bg-sunken'}`;
 
 /** Sidebar on wide screens, a bottom tab bar on phones. `bleed` gives the page the whole area (the map). */
 export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> = ({ children, bleed }) => {
-  const session = useSession();
   const { pathname } = useLocation();
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink">
@@ -64,7 +64,8 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
           {NAV.map(n => <NavLink key={n.to} to={n.to} className={item}><n.icon />{n.label}</NavLink>)}
         </nav>
         <div className="mt-auto flex flex-col gap-0.5 pt-4 border-t border-line">
-          <NavLink to={session ? '/profile' : '/signin'} className={item}><UserIcon />{session ? (session.kind === 'account' ? session.name : 'Guest') : 'Sign in'}</NavLink>
+          <NavLink to="/profile" className={item}><UserIcon />Profile</NavLink>
+          <NavLink to="/your-data" className={item}><DatabaseIcon />Your data</NavLink>
           <NavLink to="/settings" className={item}><SettingsIcon />Settings</NavLink>
           <NavLink to="/about" className={item}><InfoIcon />About and sources</NavLink>
           <ThemeToggle className="mt-2 self-start" />
@@ -87,7 +88,7 @@ export const AppShell: React.FC<{ children: React.ReactNode; bleed?: boolean }> 
           {NAV.filter(n => MOBILE_TABS.includes(n.to)).map(n => (
             <li key={n.to}><NavLink to={n.to} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon />{n.label}</NavLink></li>
           ))}
-          <li><NavLink to="/more" className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive || (['/rankings', '/compare', '/data', '/photo', '/ask', '/profile', '/settings', '/about'].includes(pathname) || pathname.startsWith('/guides')) ? 'text-brand' : 'text-muted'}`}><MenuIcon />More</NavLink></li>
+          <li><NavLink to="/more" className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${isActive || (['/rankings', '/compare', '/data', '/photo', '/ask', '/profile', '/settings', '/about', '/your-data'].includes(pathname) || pathname.startsWith('/guides')) ? 'text-brand' : 'text-muted'}`}><MenuIcon />More</NavLink></li>
         </ul>
       </nav>
     </div>
@@ -106,7 +107,7 @@ export class ScreenGuard extends React.Component<{ children: React.ReactNode; pa
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="max-w-xl mx-auto px-4 pt-16 space-y-4">
-        <h1 className="h-page">This screen could not be shown</h1>
+        <h1 className="h-page flex items-center gap-3"><AlertIcon className="w-7 h-7 text-danger shrink-0" />This screen could not be shown</h1>
         <p className="text-muted">{typeof navigator !== 'undefined' && navigator.onLine === false ? 'You seem to be offline, and this screen has not been saved for offline use yet.' : 'Something went wrong while loading it. Your places and settings are safe.'} Reloading usually fixes it.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => location.reload()} className="btn btn-primary">Reload</button>

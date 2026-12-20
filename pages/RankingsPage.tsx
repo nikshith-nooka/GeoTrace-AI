@@ -5,7 +5,7 @@ import { rankCities, type RankRow, type Scope } from '../services/discover';
 import { formatDistance, formatHour, useProfile } from '../services/profile';
 import { timeAgo } from '../services/http';
 import { dotCities, REGIONS, type Region } from '../data/cities';
-import { AqiBadge, ErrorState, PageHeader, Skeleton, Spinner, StaleNote } from '../components/ui';
+import { AqiBadge, ErrorState, ErrorText, PageHeader, Skeleton, Spinner, StaleNote } from '../components/ui';
 import { LocateIcon } from '../components/icons';
 
 type Live = Awaited<ReturnType<typeof currentAqiManyWithTime>>;
@@ -71,7 +71,7 @@ const RankingsPage: React.FC = () => {
           {locating ? <Spinner /> : <LocateIcon className="w-4 h-4" />}{near ? 'Stop using my location' : 'Near me'}
         </button>
         <p className="hint basis-full">Near me asks for your location only when you press it, and it stays on this device.</p>
-        {locError && <p role="alert" className="text-sm text-danger basis-full">{locError}</p>}
+        {locError && <ErrorText className="text-sm basis-full">{locError}</ErrorText>}
       </div>
 
       {error && <ErrorState message="The live city values could not be loaded. Check your connection and try again." onRetry={() => setAttempt(a => a + 1)} />}
