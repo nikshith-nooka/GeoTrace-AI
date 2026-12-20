@@ -32,7 +32,7 @@ If you add a service, add its origin to `CONNECT` in `vite.config.ts`. If you ch
 
 - The service worker precaches the app shell, fonts, icons, the welcome poster and the chat model. The photo model is cached the first time it is used. Esri tiles are cached up to 400 tiles for 7 days, satellite pictures up to 30. The welcome video is stored once in its own cache (`intro-video`) so the welcome screen plays offline; it holds no personal data.
 - Air answers are kept in IndexedDB (`geotrace` database, `http` table) with their time, and shown with their age when offline.
-- Nothing personal is sent anywhere: accounts, places and settings stay in this browser.
+- Nothing personal is sent anywhere: places and settings stay in this browser. There are no accounts or passwords (old browser-only accounts are migrated into the guest data and their hashes deleted, `services/db.ts`).
 
 ## Threat model
 
@@ -47,14 +47,13 @@ GeoTrace is a static site with no app server. Everything personal stays in the b
 | Recent places (last 20) and the last place looked at | IndexedDB `places`; `localStorage` `geotrace_last_place` | Shows where someone has been looking |
 | Who needs extra care (asthma, heart condition, pregnancy and so on) | Profile | Health-related information |
 | Alert settings and which alerts were sent | Profile; `localStorage` `geotrace_notified` | Shows which places are watched |
-| Accounts: email, name, salt, PBKDF2 hash | IndexedDB `accounts` | Email is personal; the hash must not reveal the password |
 | Photo check feedback | IndexedDB `scans` (image features, never the photo) | Low; kept per device |
 | Saved public answers | IndexedDB `http`, keyed by request (so they contain rounded coordinates) | Indirectly shows places looked at |
 | Cached map pictures | Cache Storage `esri-tiles`, `esri-pictures` | Shows which areas were viewed close up |
 
 ### Third parties and exactly what each receives
 
-Every request also carries what any browser request carries: the device's IP address and the browser's own User-Agent string. Scripts cannot change either. No cookies, account details, emails, notes, health choices or settings are sent to anyone.
+Every request also carries what any browser request carries: the device's IP address and the browser's own User-Agent string. Scripts cannot change either. No cookies, emails, notes, health choices or settings are sent to anyone.
 
 | Service | When | What it receives | Referer |
 |---|---|---|---|
@@ -80,15 +79,13 @@ The rule: never expose private location data without the person's action.
 
 | Risk | Mitigation | Left over |
 |---|---|---|
-| Someone else using the same browser reads saved places or the home place | Places and settings are scoped to the signed-in owner; Delete my data clears them | Data is **not encrypted**. Anyone with the browser's storage tools (or the device) can read it. Accounts separate people on a shared browser; they do not protect against the device owner |
-| Password guessing on a shared device | PBKDF2-SHA256, 210,000 iterations, 16-byte random salt per account, constant-time compare, the same work for an unknown email; after 3 wrong tries each try waits 5 s, doubling to 5 minutes | The wait is kept in memory, so a reload resets it; the hash can be copied out of IndexedDB and attacked offline, which only a strong password slows |
+| Someone else using the same browser reads saved places or the home place | There are no accounts: one browser, one set of data. "Delete all GeoTrace data in this browser" on Your data clears it | Data is **not encrypted**. Anyone with the browser's storage tools can read it |
 | A missing file is answered with the app's page and then kept in a cache | The Cloudflare worker answers 404 for any missing path with a file extension | None known |
-| Plain password stored somewhere | Only the salt and hash are stored; the export leaves them out; a test searches all storage for the password | None known |
 | A crafted share link injects script | Coordinates must be plain decimals within range, rounded to 4 decimals; names lose control characters and angle brackets and are cut to 80 characters; React renders names as text; no screen uses `innerHTML`; the CSP allows no inline script but one hashed theme script | None known |
 | Very long search text sent to services | Cut to 120 characters, and the box itself is limited | None |
 | A third party learns where someone looks | Coordinates rounded (table above); no Referer to Open-Meteo, origin only to the others | Each service still sees the device IP and the rounded point. A VPN is the only fix for the IP |
 | A public service is down or slow | 12 s limit (6 s for Overpass, 8 s for suggestions), one retry after a growing pause for timeouts, lost connections, 429 and 5xx, a circuit breaker that stops asking a service for a minute after 3 failures in a row, saved answers shown with their age, and a plain message instead of a blank screen (each screen has an error boundary with a reload) | Without a saved answer, a down service means no data for that part, said plainly |
-| Data stays after someone leaves | Delete my data removes the account, its places, settings, alert history, the last place, photo feedback, every saved answer and, unless unticked, the cached map pictures; a test walks `localStorage` and every IndexedDB table afterwards | Other accounts on the same browser are kept, as they belong to other people. The install-prompt dismissal flag (no personal data) is kept |
+| Data stays after someone leaves | Your data (`/your-data`) deletes every place, setting, the alert history, the last place, photo feedback, every saved answer and, unless unticked, the cached map pictures; `tests/privacy.test.ts` walks all storage afterwards | None known |
 | Dependencies with known vulnerabilities | `npm audit` in CI fails on high or critical findings in runtime dependencies | See the list below |
 
 ### Dependency audit

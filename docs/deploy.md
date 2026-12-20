@@ -5,7 +5,7 @@ GeoTrace is a static site: `npm run build` writes everything to `dist/`, and any
 ## What the build needs
 
 - Node 22 and `npm ci`. Set `ONNXRUNTIME_NODE_INSTALL=skip` on Linux so `onnxruntime-node` (used only by the tests) does not download CUDA files.
-- `BASE_PATH`: the path the site is served from, with a slash at both ends. Default `/`. For Pages it is **`/GeoTrace-AI/`**. Every asset URL, the service worker and its scope follow it, and the manifest's `start_url`, `scope` and `id` are relative, so they follow it too. The app uses hash routes (`#/dashboard`), so no 404 fallback page is needed.
+- `BASE_PATH`: the path the site is served from, with a slash at both ends. Default `/`. For Pages it is **`/GeoTrace-AI/`**. Every asset URL, the service worker and its scope follow it, and the manifest's `start_url`, `scope` and `id` are relative, so they follow it too. The app uses real paths (`/dashboard`). The Cloudflare Worker serves every screen's path; GitHub Pages and other plain static hosts need a fallback that serves `index.html` for those paths (Pages: copy `index.html` to `404.html`, which then answers with status 404).
 - The model files are committed in `public/models/` (no download step), so a clean clone builds as is. Sizes against GitHub's 100 MB per-file limit:
 
 | File | Size |
@@ -26,7 +26,7 @@ BASE_PATH=/GeoTrace-AI/ npx vite preview --port 4173 &
 node scripts/smoke.mjs http://localhost:4173/GeoTrace-AI/
 ```
 
-CI (`.github/workflows/ci.yml`) does the same on every push to `dev` and `main`: type check, tests (including the intro guard), a build for `/GeoTrace-AI/`, the size budget, the headless smoke test, and uploads the built site as the `dist` artifact (kept 7 days).
+CI (`.github/workflows/ci.yml`) does the same for `/` on every push to `main`: type check, tests (including the intro guard), a build, the size budget, the headless smoke test, and uploads the built site as the `dist` artifact (kept 7 days).
 
 ## Size of a first visit
 

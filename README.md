@@ -6,7 +6,7 @@ Search for a city or tap the globe to see the US Air Quality Index (AQI), the po
 
 Live site: **https://geotrace.nikshith.cv**
 
-It is free, needs no sign-up with any company and has no app server: it runs in your browser, keeps your places in your browser, and keeps working offline with the last data it saw. Health text is general guidance from the US EPA, never a diagnosis.
+It is free, has no accounts or sign-in and no app server: it runs in your browser, keeps your places in your browser, and keeps working offline with the last data it saw. Health text is general guidance from the US EPA, never a diagnosis.
 
 ![The GeoTrace dashboard for New Delhi, light theme](docs/screenshots/desktop-light-dashboard.webp)
 
@@ -67,7 +67,7 @@ Every number below comes from a script, test or report in this repository, or a 
 
 ## Privacy
 
-Nothing personal leaves your browser: accounts, places, notes, health choices and settings stay on this device. There is no analytics or error reporting. Each public service gets only what it needs (every request also carries your IP address and browser name, as any web request does):
+Nothing personal leaves your browser: places, notes, health choices and settings stay on this device. There is no analytics or error reporting. Each public service gets only what it needs (every request also carries your IP address and browser name, as any web request does):
 
 | Service | Receives |
 |---|---|
@@ -77,7 +77,7 @@ Nothing personal leaves your browser: accounts, places, notes, health choices an
 | Overpass (OpenStreetMap) | A search for hospitals, clinics and parks around a point rounded to about 100 m |
 | Esri | The map tiles on screen, and a picture of about 3 km around a point |
 
-Your location is asked for only when you press a "Use my location" or "Near me" button. Local accounts are not encrypted and are not backed up; Profile has **Download my data** and **Delete my account**. Details and the threat model: [docs/security.md](docs/security.md).
+Your location is asked for only when you press a "Use my location" or "Near me" button. There are no accounts; what is kept is not encrypted and not backed up. **Your data** (`/your-data`) lists it, downloads it and deletes everything. Details and the threat model: [docs/security.md](docs/security.md).
 
 ## Quick start
 
@@ -119,6 +119,8 @@ npx wrangler@4 login   # once per computer
 npm run deploy         # builds, prepares .cloudflare/ and publishes
 ```
 
+`npm run deploy` stamps the deployment with the commit (`npx wrangler@4 deployments list --name nikshith-geotrace` shows `commit <hash>`). Every screen has its own address (`/dashboard`, `/map`, `/guides/pm25`, ...); the Worker answers any other path with the app's not-found screen and status **404**, and `/api/*` and missing files with a plain 404. `public/sitemap.xml` and `public/robots.txt` list the screens. The app needs no keys or secrets (the map is three-globe with keyless Esri tiles); if one is ever needed it goes in with `npx wrangler@4 secret put`, never in the code.
+
 `cloudflare/prepare.mjs` writes the security and cache headers and splits the 25.6 MiB model runtime, because Cloudflare refuses files over 25 MiB. `cloudflare/worker.js` joins the parts again and answers 404 for missing files. See [cloudflare/README.md](cloudflare/README.md), which also covers rollback.
 
 To run it in Docker, build first; the image only copies `dist/`:
@@ -136,7 +138,6 @@ docker run --rm -p 8080:8080 geotrace   # http://localhost:8080
 | Screen | What it shows | Data behind it |
 |---|---|---|
 | **Welcome** | The original intro animation and home page (kept exactly as they were) | Bundled video and text |
-| **Sign in / create account** | Local account, or continue as a guest | Stored in this browser (IndexedDB), password hashed with PBKDF2-SHA256 |
 | **Setup** (optional, 4 steps) | Home place, who needs extra care (asthma or lung condition, heart condition, children, older adults, pregnancy, outdoor work or exercise), units (km or miles, 24 or 12-hour clock), alert level | Saved per account; used by the dashboard, every report, the map and the data page |
 | **Dashboard** | Your home place now: AQI, advice for your groups, an alert banner when the air reaches your level, the next 24 hours with the cleanest and worst hour, pollutants against WHO guidelines. **Your briefing**: for home and each saved place, today's cleanest and worst hours and, if you pick an activity (run, cycle, walk or play with children, walk or cycle to work), the best window for it; alerts for any place at or forecast to reach its own level | Open-Meteo Air Quality (Copernicus CAMS), EPA AQI tables, WHO 2021 guidelines |
 | **Map** | Full-screen globe: live AQI of 50 cities, filter by category or region, layer switches, city labels, zoom and reset, day or night-lights imagery; tap or search to open a report in a side panel (bottom sheet on phones). A list view gives the same data without the 3D globe | Open-Meteo, Esri World Imagery, NASA Blue Marble and Black Marble textures, OpenStreetMap |
@@ -149,7 +150,7 @@ docker run --rm -p 8080:8080 geotrace   # http://localhost:8080
 | **Pollutant guides** | PM2.5, PM10, ozone, NO₂, SO₂ and CO: what each is, where it comes from, health effects, how to cut exposure and the WHO guideline, written in our own words with links to the EPA and WHO pages. Every pollutant name in the app links to its guide | US EPA, WHO |
 | **Photo check** | A haze score from a sky photo, always labelled an estimate, with a link to the live AQI | On-device DINOv2-small and a small trained head |
 | **Ask** | Plain answers about clean air and live answers for a place | On-device MiniLM over 40 written notes, live data from Open-Meteo, written safety rules |
-| **Profile and settings** | Account, home place, groups, usual outdoor activity, theme (system, light, dark), globe imagery, units, alert level, browser notifications, **Your data** (everything kept, download it, delete it), clear saved air answers | This browser |
+| **Profile, settings and Your data** | Home place, groups, usual outdoor activity; theme (auto, light, dark), globe imagery, units, alert level, browser notifications; **Your data** (`/your-data`: everything kept, download it, delete everything) | This browser |
 
 Light and dark themes follow the system unless you pick one. The layout works from 390 px phones (bottom tab bar, bottom sheet on the map) through tablets to wide screens (side rail).
 
@@ -166,11 +167,11 @@ Light and dark themes follow the system unless you pick one. The layout works fr
 
 ## Accounts, privacy and storage
 
-- **Accounts are local to this browser.** They are not cloud accounts, are not backed up and are **not encrypted**: they keep one person's places apart from another's on a shared browser, but anyone who can open the browser's storage tools can read the data. Passwords are never stored: each account has its own random 16-byte salt and a PBKDF2-SHA256 hash (210,000 iterations), compared in constant time; an unknown email takes the same work as a wrong password. After 3 wrong passwords each try waits 5 s, doubling up to 5 minutes (in memory, so a reload resets it).
-- Saved places, recent places and settings belong to the signed-in account (or the guest) and are never shown to another account in the same browser.
+- **Guest-only, no accounts.** There is no sign-in, no password and no server copy: everything is kept in this browser and is **not encrypted** (anyone who can open the browser's storage tools can read it). Nothing needs to sync between devices, so there is no server account system.
+- **Older versions had browser-only accounts.** On first load, a database upgrade (`services/db.ts`, Dexie v4) moves every old account's saved and recent places to the guest (dropping duplicates), keeps the first account's settings if the guest had none, and deletes the accounts table with its password hashes.
 - Your location is requested only when you press "Use my location", is never logged, and goes into a share link only as a place you added.
 - Services get rough coordinates: 2 decimals (about 1 km) for air data, 3 decimals (about 100 m) for place names, nearby places and the satellite picture. [docs/security.md](docs/security.md) lists exactly what each service receives, with the threat model.
-- Profile has **Your data**: a list of everything kept (account, places with names, notes and alert levels, recent places, searches, photo feedback, saved answers), **Download my data** (JSON, without the password hash) and **Delete my account**, which also clears the alert history, the scans, every saved air answer, the last place and (unless you untick it) the cached map pictures on this device.
+- **Your data** (`/your-data`) lists everything kept (places with names, notes and alert levels, recent places, settings, photo feedback, saved answers), **Download my data** (JSON) and **Delete all GeoTrace data in this browser**, which after a confirm clears all of it, every saved air answer and (unless you untick it) the cached map pictures.
 - Public services that fail are retried once after a pause; one that fails 3 times in a row is left alone for a minute, with a plain message, while saved answers are still shown. A screen that cannot load shows a message with a reload, never a blank page.
 
 ## The intro animation
@@ -217,7 +218,7 @@ Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.co
 
 ![GeoTrace architecture: the React screens, request layer, on-device models, IndexedDB and service worker run in the browser; Cloudflare serves the files; air data comes from Open-Meteo, places from OpenStreetMap and pictures from Esri](docs/architecture.svg)
 
-There is no server API and no server database. The app calls the public services listed above straight from the browser. Its own data is in one IndexedDB database, `geotrace`, with four tables (`services/db.ts`): `accounts`, `places`, `scans` (photo feedback) and `http` (saved answers). The profile and the current session are in `localStorage`.
+There is no server API and no server database. The app calls the public services listed above straight from the browser. Its own data is in one IndexedDB database, `geotrace`, with three tables (`services/db.ts`): `places`, `scans` (photo feedback) and `http` (saved answers). The profile is in `localStorage`.
 
 ### Opening a place report
 
@@ -238,7 +239,8 @@ There is no server API and no server database. The app calls the public services
 | `services/airData.ts` | Open-Meteo, Nominatim and Overpass calls, retries and fallbacks |
 | `services/briefing.ts`, `services/notify.ts`, `components/Briefing.tsx`, `components/AlertWatcher.tsx` | Daily briefing, best windows per activity, per-place alerts, notifications while open |
 | `services/airReport.ts`, `services/aqi.ts`, `services/explore.ts` | Report builders, EPA bands, WHO levels, chart data |
-| `services/accounts.ts`, `services/profile.ts`, `services/db.ts` | Local accounts, saved and recent places, the profile and its guidance, IndexedDB tables |
+| `services/accounts.ts`, `services/profile.ts`, `services/db.ts` | Saved and recent places, Your data, the profile and its guidance, IndexedDB tables and the old-accounts migration |
+| `services/pages.ts`, `cloudflare/routes.js`, `public/sitemap.xml` | Every screen's address, title and description; the Worker's list of screens; the sitemap (kept in step by `tests/routes.test.ts`) |
 | `services/haze.ts`, `services/chat.ts`, `data/notes.ts` | Photo check and chat |
 | `services/discover.ts`, `data/guides.ts` | Rankings, compare links, trend patterns, pollutant guides |
 | `components/PwaPrompts.tsx`, `vite.config.ts` | Update and install cards, service worker, manifest, Content Security Policy |
@@ -249,7 +251,7 @@ Main bundle: 458 kB (149 kB gzip), down from 464 kB. The globe (1,845 kB), chart
 
 ## Continuous integration
 
-CI (`.github/workflows/ci.yml`) runs on every push to `main` or `dev` and on pull requests, in separate jobs: the type check with `npm audit --omit=dev --audit-level=high`; the unit tests (including the intro guard); a build for `/GeoTrace-AI/` with the size budget, uploaded as the `dist` artifact; a smoke test of that build in headless Chrome (every screen at 390 px, no overflow, then an offline reload); and the end-to-end tests on desktop and a Pixel 7 with a cached Chromium, whose report is uploaded only when a test fails. The smoke and end-to-end tests answer the public services themselves (`scripts/stubs.mjs`) and fail on any console error, CSP violation or failed load. Dependabot opens grouped weekly updates for npm and GitHub Actions against `dev`.
+CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull requests, in separate jobs: the type check with `npm audit --omit=dev --audit-level=high`; the unit tests (including the intro guard) and the Ledger colour check (`scripts/ledger_contrast.py`); a build for `/` with the size budget, uploaded as the `dist` artifact; a smoke test of that build in headless Chrome (every screen at 390 px, no overflow, then an offline reload); and the end-to-end tests on desktop and a Pixel 7 with a cached Chromium (Playwright 1.66.0, no retries), whose report is uploaded only when a test fails. The smoke and end-to-end tests answer the public services themselves (`scripts/stubs.mjs`) and fail on any console error, CSP violation or failed load. Dependabot opens grouped weekly updates for npm and GitHub Actions against `main`.
 
 ## Results
 
@@ -291,7 +293,7 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 
 **Lighthouse** (production build, mobile and desktop, re-checked 15 December 2026): accessibility 100, best practices 100, SEO 100 after adding `robots.txt` (91 before). The manifest has 192, 512 and maskable 512 px icons, standalone display and a start URL, and the service worker controls the page.
 
-**Map start-up** (production build, cold load of `/#/map`, Chrome with Fast 4G throttling): the Earth picture used to finish downloading 1.22 s after the intro ended; it is now fetched during the intro and is ready before it ends, so the globe draws about 0.35 s after the intro. Unthrottled, the globe draws about 0.33 s after the intro in both versions. The 4.5 s intro itself is unchanged.
+**Map start-up** (production build, cold load of `/map`, Chrome with Fast 4G throttling): the Earth picture used to finish downloading 1.22 s after the intro ended; it is now fetched during the intro and is ready before it ends, so the globe draws about 0.35 s after the intro. Unthrottled, the globe draws about 0.33 s after the intro in both versions. The 4.5 s intro itself is unchanged.
 
 **Content Security Policy:** set on the production build, zero violations across every screen online and offline. See [docs/security.md](docs/security.md).
 
@@ -313,14 +315,15 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 | DINOv2-small (Meta), all-MiniLM-L6-v2 (sentence-transformers), ONNX exports | Image features, chat matching | Apache-2.0 |
 | [Temelin.ogv](https://commons.wikimedia.org/wiki/File:Temelin.ogv) by Rkocman, Wikimedia Commons | Welcome page video | CC BY-SA 4.0 |
 | [Playwright](https://playwright.dev/) | End-to-end tests (development only) | Apache-2.0 |
-| Bricolage Grotesque, Atkinson Hyperlegible Next, Plus Jakarta Sans, Space Grotesk (Fontsource) | Type | SIL Open Font License |
+| IBM Plex Sans and IBM Plex Mono (the app), Plus Jakarta Sans and Space Grotesk (the original intro) via Fontsource | Type | SIL Open Font License |
 
 ## Limitations
 
 - **Model data, not a sensor next to you.** A busy road, a fire or a valley can be worse than shown.
 - **The model sometimes reads 0 for every pollutant**, as it did in parts of Europe on 15 December 2026. GeoTrace shows "Data probably missing" for those places (no AQI, advice or forecast) and counts them separately on the map, rankings, search and saved places.
 - **The public Overpass servers were down** (502 errors or HTML error pages) throughout testing on 14 and 15 December 2026. Nearby places then come from a bounded Nominatim search, which finds fewer places.
-- **Accounts are local and not encrypted.** Clearing the browser removes them; there is no sync between devices and no password reset.
+- **Data is kept in this browser only and is not encrypted.** Clearing the browser removes it; there is no sync between devices.
+- **The protected welcome navbar still says "Login".** That file is guarded unchanged (see the intro section); the button now opens the app, there is no sign-in.
 - **The photo check is an estimate** ([MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md)); fog, cloud and sunsets can look like haze.
 - **The chat** knows 40 notes and live data for one place per message ([MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md)).
 - **The chat can miss an emergency.** It finds emergencies by fixed word patterns. Wordings it had not seen were often missed in testing, so the Ask page and the "not sure" reply always say to call the local emergency number for trouble breathing or chest pain.
