@@ -10,7 +10,7 @@ test('searching for a city opens its location report @key', async ({ page }) => 
   await box.fill('Porto');
   await page.getByRole('option', { name: /Porto, Portugal/ }).click();
 
-  await expect(page).toHaveURL(/#\/map\?lat=41\.1496&lng=-8\.6110&name=Porto/);
+  await expect(page).toHaveURL(/\/map\?lat=41\.1496&lng=-8\.6110&name=Porto/);
   const report = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Porto, Portugal' }) });
   await expect(report.getByLabel('US AQI 148')).toBeVisible();
   await expect(report.getByRole('heading', { name: 'For you' })).toBeVisible();

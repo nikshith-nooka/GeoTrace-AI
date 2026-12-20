@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GUIDES } from '../data/guides';
-import { ErrorText, PageHeader } from '../components/ui';
+import { PageHeader } from '../components/ui';
 import { ArrowLeftIcon } from '../components/icons';
 
 const List: React.FC<{ title: string; items: string[] }> = ({ title, items }) => (
@@ -17,7 +17,6 @@ const GuidesPage: React.FC = () => {
   if (!g) return (
     <>
       <PageHeader title="Pollutant guides" sub="What each pollutant in your reports is, where it comes from, what it does to health and how to breathe less of it." />
-      {id && <ErrorText className="mb-4">There is no guide called “{id}”. Here are all six.</ErrorText>}
       <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{GUIDES.map(x => (
         <li key={x.id}><Link to={`/guides/${x.id}`} className="panel p-5 block h-full hover:border-brand transition-colors">
           <p className="font-display text-2xl font-semibold">{x.short}</p>

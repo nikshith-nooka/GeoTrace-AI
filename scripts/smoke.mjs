@@ -139,11 +139,11 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, page);
 
   // A guest with New Delhi as home, so the dashboard has a place to show.
-  await send('Page.navigate', { url: new URL('#/', base).href }, page);
+  await send('Page.navigate', { url: new URL('./', base).href }, page);
   await sleep(1000);
   await evaluate(`localStorage.setItem('geotrace_session', '{"kind":"guest"}');
     localStorage.setItem('geotrace_profile_v1:guest', JSON.stringify({ homeCity: { name: 'New Delhi', lat: 28.61, lng: 77.21 }, setup: 'done' })); true`);
-  await send('Page.navigate', { url: new URL('#/dashboard', base).href }, page);
+  await send('Page.navigate', { url: new URL('dashboard', base).href }, page);
   await sleep(500);
   await send('Page.reload', {}, page);
   await sleep(6500); // the 4.5 s intro, then the dashboard
@@ -152,7 +152,7 @@ try {
     ['/guides', 1500], ['/guides/pm25', 1500], ['/ask', 2000], ['/photo', 2000], ['/saved', 2000], ['/settings', 1500], ['/about', 1500]]) {
     await check(route, wait);
   }
-  await send('Page.navigate', { url: new URL('#/', base).href }, page);
+  await send('Page.navigate', { url: new URL('./', base).href }, page);
   await sleep(3000);
   console.log(`/            ${await visible()} characters, overflow ${await overflow()} px`);
 
@@ -161,14 +161,14 @@ try {
   console.log(`service worker ready, scope ${scope}`);
   offline = true;
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, page);
-  await send('Page.navigate', { url: new URL('#/dashboard', base).href }, page);
+  await send('Page.navigate', { url: new URL('dashboard', base).href }, page);
   await sleep(500);
   await send('Page.reload', {}, page);
   await sleep(7000);
   const [text, controlled, hash, saved] = [await visible(), await evaluate('!!navigator.serviceWorker.controller'),
-    await evaluate('location.hash'), await evaluate('document.body.innerText.includes("New Delhi")')];
+    await evaluate('location.pathname'), await evaluate('document.body.innerText.includes("New Delhi")')];
   console.log(`offline reload of ${hash}: ${text} characters, New Delhi shown: ${saved}, controlled by the service worker: ${controlled}`);
-  if (!text || !controlled || hash !== '#/dashboard' || !saved) problems.push('offline reload did not show the dashboard from the service worker');
+  if (!text || !controlled || !hash.endsWith('/dashboard') || !saved) problems.push('offline reload did not show the dashboard from the service worker');
   if (!scope.startsWith(base.href)) problems.push(`service worker scope ${scope} is not under ${base.href}`);
 } catch (e) {
   problems.push(String(e));

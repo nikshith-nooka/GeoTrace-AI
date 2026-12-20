@@ -49,7 +49,6 @@ export async function asGuest(page: Page, home: Place = DELHI, profile: Record<s
   await page.addInitScript(([p]) => {
     if (sessionStorage.getItem('e2e-seeded')) return;
     sessionStorage.setItem('e2e-seeded', '1');
-    localStorage.setItem('geotrace_session', '{"kind":"guest"}');
     localStorage.setItem('geotrace_profile_v1:guest', p);
   }, [JSON.stringify({ homeCity: home, setup: 'done', ...profile })]);
 }
@@ -58,11 +57,12 @@ const splash = (page: Page) => page.locator('[class*="z-[100]"]');
 
 /** Loads the app at a route (`/dashboard`) and waits out the 4.5 s intro. Later routes: use `go`. */
 export async function open(page: Page, route: string) {
-  await page.goto(`#${route}`);
+  await page.goto(route.replace(/^\//, ''));
   await splash(page).waitFor({ state: 'detached', timeout: 15_000 });
 }
 
 /** Moves to another route in the same page load (no intro). */
 export async function go(page: Page, route: string) {
-  await page.evaluate(r => { location.hash = r; }, route);
+  const url = new URL(route.replace(/^\//, ''), new URL(process.env.BASE_PATH || '/', page.url())).href;
+  await page.evaluate(u => { history.pushState(null, '', u); dispatchEvent(new PopStateEvent('popstate')); }, url);
 }

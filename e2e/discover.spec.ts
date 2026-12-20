@@ -66,7 +66,7 @@ test.describe('compare', () => {
     await page.getByRole('button', { name: 'Share this comparison' }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared.length)).toBe(1);
     const link = await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared[0]);
-    expect(link).toMatch(/#\/compare\?p=41\.1496%2C-8\.6110%2CPorto/);
+    expect(link).toMatch(/\/compare\?p=41\.1496%2C-8\.6110%2CPorto/);
     expect(link).not.toMatch(/guest|session|profile/);
 
     const other = await context.newPage();
@@ -92,7 +92,7 @@ test('pollutant guides, and the links from pollutant names in a reading', async 
   await open(page, '/guides');
   await expect(page.getByRole('listitem')).toHaveCount(6);
   await page.getByRole('link', { name: /Ground-level ozone/ }).click();
-  await expect(page).toHaveURL(/#\/guides\/o3$/);
+  await expect(page).toHaveURL(/\/guides\/o3$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ground-level ozone (O₃)');
   for (const h of ['Where it comes from', 'What it does to health', 'How to breathe less of it', 'Guideline', 'Sources and further reading']) {
     await expect(page.getByRole('heading', { name: h })).toBeVisible();
@@ -105,11 +105,11 @@ test('pollutant guides, and the links from pollutant names in a reading', async 
   }
 
   await go(page, '/guides/nope');
-  await expect(page.getByRole('alert')).toHaveText('There is no guide called “nope”. Here are all six.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText("There's nothing on this page");
 
   // From a reading: the pollutant names link to their guide.
   await go(page, '/dashboard');
   await page.locator('section[aria-labelledby="poll-h"]').getByRole('link', { name: 'PM2.5', exact: true }).click();
-  await expect(page).toHaveURL(/#\/guides\/pm25$/);
+  await expect(page).toHaveURL(/\/guides\/pm25$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fine particles (PM2.5)');
 });

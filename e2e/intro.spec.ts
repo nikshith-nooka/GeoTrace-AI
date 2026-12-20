@@ -17,7 +17,7 @@ test('the intro splash shows for 4.5 s, unchanged, then the welcome screen @key'
       if (!el && w.__splash.shown != null && w.__splash.gone == null) w.__splash.gone = performance.now();
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto('#/');
+  await page.goto('');
 
   const splash = page.locator('.intro-legacy > [class*="z-[100]"]');
   await expect(splash).toBeVisible();

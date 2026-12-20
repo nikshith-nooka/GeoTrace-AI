@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, dev]
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,8 +15,8 @@ concurrency:
 env:
   # onnxruntime-node downloads CUDA binaries on linux/x64 by default; the tests use the bundled CPU build.
   ONNXRUNTIME_NODE_INSTALL: skip
-  # The GitHub Pages address (see docs/deploy.md). The built site in the artifact is the one Pages would serve.
-  BASE_PATH: /GeoTrace-AI/
+  # The live site is served from / (https://geotrace.nikshith.cv, Cloudflare Workers).
+  BASE_PATH: /
 
 jobs:
   typecheck:
@@ -46,6 +46,8 @@ jobs:
       - run: npm ci
       - name: Unit tests (including the intro guard, tests/intro.test.ts)
         run: npx vitest run
+      - name: Ledger colour checks
+        run: python3 scripts/ledger_contrast.py
 
   build:
     runs-on: ubuntu-latest

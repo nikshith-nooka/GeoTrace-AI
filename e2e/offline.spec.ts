@@ -57,7 +57,7 @@ test('after a first visit, an offline reload shows the dashboard with the last d
   await context.setOffline(true);
   await page.reload();
   await page.locator('[class*="z-[100]"]').waitFor({ state: 'detached', timeout: 15_000 });
-  await expect(page).toHaveURL(/#\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   const now = page.locator('section[aria-labelledby="now-h"]');
   await expect(now.getByRole('heading', { name: 'New Delhi' })).toBeVisible();
   await expect(now.getByLabel('US AQI 148')).toBeVisible();

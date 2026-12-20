@@ -12,6 +12,7 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 20_000 },
   fullyParallel: true,
+  retries: 0, // a flaky test is a failing test
   workers: CI ? 2 : 4,
   forbidOnly: CI,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
