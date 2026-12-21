@@ -36,3 +36,12 @@ describe('routes', () => {
     expect(titleOf('/admin')).toBe('Page not found · GeoTrace');
   });
 });
+
+describe('live security headers', () => {
+  it('include the ones ZAP checks for (Permissions-Policy, CORP, COOP) besides HSTS, nosniff, referrer and frame-ancestors', async () => {
+    const { HEADERS } = await import('../cloudflare/headers.js');
+    for (const h of ['Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Cross-Origin-Resource-Policy', 'Cross-Origin-Opener-Policy']) expect(HEADERS, h).toHaveProperty(h);
+    expect(HEADERS['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+    expect(HEADERS['Permissions-Policy']).toContain('geolocation=(self)'); // "Near me" and "Use my location" need it
+  });
+});

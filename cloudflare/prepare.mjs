@@ -3,15 +3,11 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { extname, join, relative, resolve } from 'node:path';
+import { HEADERS } from './headers.js';
 
 const NAME = 'geotrace';
 const DOMAIN = 'nikshith.cv';
-const headers = {
-  'X-Content-Type-Options': 'nosniff',
-  'Strict-Transport-Security': 'max-age=31536000',
-  'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "frame-ancestors 'none'",
-};
+const headers = HEADERS;
 
 const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'dist');
