@@ -27,6 +27,8 @@ for (const theme of ['light', 'dark'] as const) {
 test('the About page answers questions about the app, also offline, with a Report a problem link', async ({ page, context }) => {
   await asGuest(page);
   await open(page, '/about');
+  await page.waitForLoadState('networkidle'); // fonts first: going offline mid-download is not what this checks
+  await page.evaluate(() => document.fonts.ready);
   await context.setOffline(true);
   await page.getByLabel('Your question about GeoTrace').fill('How do I delete my data?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
