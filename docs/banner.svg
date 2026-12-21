@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-label="GeoTrace: live air quality for any place on Earth">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#111317"/></linearGradient>
+  </defs>
+  <rect width="1200" height="260" fill="url(#bg)"/>
+  <g transform="translate(120 130)" fill="none" stroke="#38bdf8" stroke-width="3">
+    <circle r="70"/><ellipse rx="30" ry="70"/><path d="M-70 0h140M-62-32h124M-62 32h124"/>
+  </g>
+  <text x="240" y="118" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">GeoTrace</text>
+  <text x="242" y="166" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="26" fill="#cbd5e1">Live air quality for any place on Earth, explained plainly</text>
+  <g transform="translate(242 196)" font-family="IBM Plex Mono, monospace" font-size="16">
+    <rect width="84" height="26" rx="4" fill="#00e400"/><text x="42" y="18" text-anchor="middle" fill="#111">Good</text>
+    <rect x="92" width="104" height="26" rx="4" fill="#ffff00"/><text x="144" y="18" text-anchor="middle" fill="#111">Moderate</text>
+    <rect x="204" width="148" height="26" rx="4" fill="#ff7e00"/><text x="278" y="18" text-anchor="middle" fill="#111">Sensitive groups</text>
+    <rect x="360" width="110" height="26" rx="4" fill="#ff0000"/><text x="415" y="18" text-anchor="middle" fill="#fff">Unhealthy</text>
+    <rect x="478" width="140" height="26" rx="4" fill="#8f3f97"/><text x="548" y="18" text-anchor="middle" fill="#fff">Very unhealthy</text>
+    <rect x="626" width="110" height="26" rx="4" fill="#7e0023"/><text x="681" y="18" text-anchor="middle" fill="#fff">Hazardous</text>
+  </g>
+</svg>

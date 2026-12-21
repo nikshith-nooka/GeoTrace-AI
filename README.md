@@ -1,5 +1,11 @@
 # GeoTrace AI
 
+![GeoTrace: live air quality for any place on Earth](docs/banner.svg)
+
+[![CI](https://github.com/nikshith-nooka/GeoTrace-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikshith-nooka/GeoTrace-AI/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live](https://img.shields.io/badge/live-geotrace.nikshith.cv-0b7285.svg)](https://geotrace.nikshith.cv)
+
 See the air you breathe, anywhere on Earth. GeoTrace shows how clean the air is right now on a 3D globe, what it means for you and the people you care about, and when the air will be cleaner in the next 24 hours.
 
 Search for a city or tap the globe to see the US Air Quality Index (AQI), the pollutants behind it, simple advice for groups who need extra care (asthma, heart conditions, children, older adults, pregnancy, outdoor work), and the nearest hospitals, clinics and parks. Save your places, get a daily briefing, compare places side by side, look back over 30 days, read short guides to each pollutant, check how hazy a sky photo looks and ask plain questions about clean air.
@@ -9,6 +15,12 @@ Live site: **https://geotrace.nikshith.cv**
 It is free, has no accounts or sign-in and no app server: it runs in your browser, keeps your places in your browser, and keeps working offline with the last data it saw. Health text is general guidance from the US EPA, never a diagnosis.
 
 ![The GeoTrace dashboard for New Delhi, light theme](docs/screenshots/desktop-light-dashboard.webp)
+
+## What it does
+
+- Shows the US AQI of any place on Earth, now and for the next 24 hours, with what it means for people who need extra care.
+- Keeps your places, alerts and a daily briefing in your browser, with no account, and keeps working offline.
+- Checks how hazy a sky photo looks and answers plain questions about clean air, both on your device.
 
 ## Features
 
@@ -52,9 +64,11 @@ Every number below comes from a script, test or report in this repository, or a 
 | Nearby places found, 20 cities | 17 of 20 (all from the Nominatim fallback; the Overpass servers were down), median 10.3 s | [docs/reports/places.json](docs/reports/places.json), `scripts/places_check.ts` |
 | Dashboard AQI on screen after opening | 4.6 s, of which 4.5 s is the intro | [docs/reports/perf.json](docs/reports/perf.json) |
 | Offline download (service worker precache) | 86 files, 55.8 MiB, within a 60 MiB budget checked in CI | `scripts/size-budget.mjs` |
-| Tests | 162 unit tests (22 files); 36 end-to-end runs: 26 desktop tests, 10 of them again on a Pixel 7; no retries; run in CI | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Tests | 167 unit tests (23 files), 90.4% of lines in `services/` and `cloudflare/` covered; end-to-end with no retries in CI: desktop Chrome (including axe on every screen in light and dark, and 8 visual screenshot checks), and the key journeys again on a Pixel 7, in Firefox and in WebKit (iPhone 15). JUnit XML is uploaded on every run | `tests/`, `e2e/`, [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | Content Security Policy | 0 violations; every end-to-end test and the smoke test fail on any violation | [docs/security.md](docs/security.md) |
-| Lighthouse (mobile and desktop) | Accessibility, best practices and SEO 100 | Manual check, 15 December 2026 (no report file) |
+| Lighthouse, mobile, live site | `/dashboard`: performance 97, accessibility 100, best practices 96, SEO 100, LCP 2.1 s, CLS 0.003. Best practices loses 4 points for the protected intro's 10 px text | Manual run, 21 December 2026 (`npx lighthouse@12`, no report file) |
+| App help on the About page | 20/20 app questions after tuning (17/20 on the first run); 7/10 on 10 questions written afterwards and never tuned on; off-topic turned away 3/3 | [tests/help.test.ts](tests/help.test.ts) |
+| Security scan | OWASP ZAP baseline on the live site: 0 high, 0 medium after the 21 December 2026 fixes (one low left: no Cross-Origin-Embedder-Policy, which would block the Esri pictures) | [docs/security.md](docs/security.md) |
 | Dependency audit | 0 vulnerabilities in what the browser gets; 4 moderate in build-time tooling | [docs/security.md](docs/security.md#dependency-audit) |
 
 ## Data sources and their limits
@@ -214,6 +228,32 @@ Outside requests: `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.co
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React screens] --> HTTP[services/http.ts cache]
+    UI --> ML[On-device models: DINOv2 + haze head, MiniLM]
+    UI --> HELP[App help: TF-IDF over written help]
+    HTTP --> IDB[(IndexedDB: places, saved answers)]
+    UI --> LS[(localStorage: profile)]
+    SW[Service worker] -.caches.-> UI
+  end
+  CF[Cloudflare Worker: static files, 404s, headers] --> UI
+  HTTP --> OM[Open-Meteo air + geocoding]
+  HTTP --> OSM[OpenStreetMap Nominatim / Overpass]
+  HTTP --> ESRI[Esri imagery]
+```
+
+### AI map
+
+| Feature | What actually runs | Kind | Online or offline |
+|---|---|---|---|
+| Photo haze check | DINOv2-small (pretrained) features + a logistic-regression head we trained (`ml/train.py`) | Ours on pretrained | Offline after a one-time 24 MB download |
+| Ask: clean-air notes | all-MiniLM-L6-v2 (pretrained) picks the closest of 40 written notes; TF-IDF if it cannot load | Pretrained, nothing trained | Offline |
+| Ask: safety, live answers | Written rules; live Open-Meteo data put into fixed sentences | Rules | Live answers need internet |
+| App help (About page) | Word TF-IDF over written help entries (`services/help.ts`) | Rules and retrieval | Offline |
+| Gemini or any language model | Not used | - | - |
+
 **Stack:** React 19, TypeScript, Vite 6, Tailwind CSS 3, React Router 7, Dexie (IndexedDB), Recharts, react-globe.gl with three.js, `@huggingface/transformers` (ONNX models in WebAssembly), `vite-plugin-pwa`; Vitest and Playwright for tests.
 
 ![GeoTrace architecture: the React screens, request layer, on-device models, IndexedDB and service worker run in the browser; Cloudflare serves the files; air data comes from Open-Meteo, places from OpenStreetMap and pictures from Esri](docs/architecture.svg)
@@ -339,7 +379,7 @@ Photo haze numbers above are from the existing report; the labelled photos are n
 - **One button on the protected welcome page** (white text on sky blue) is below the WCAG AA contrast level. It is part of the original design and was left alone.
 - **The intro splash plays for 4.5 seconds** on the welcome page, as in the original design.
 
-## Future work
+## Future work (roadmap)
 
 - Test the chat's emergency wording on a new, larger set written by other people.
 - Show readings from real sensors next to the model values where they exist.
@@ -351,4 +391,4 @@ Namburi Rishika (team lead), Nooka Nikshith, Pacha Likhitha Sai, Ambadasu Amshum
 
 ## License
 
-MIT.
+MIT, see [LICENSE](LICENSE). To cite GeoTrace, use [CITATION.cff](CITATION.cff).
