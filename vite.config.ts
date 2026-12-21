@@ -122,5 +122,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
     testTimeout: 60000,
+    // Logic files only (services and the Worker); screens are covered by the end-to-end tests.
+    coverage: { provider: 'v8', include: ['services/**', 'cloudflare/*.js'], reporter: ['text-summary', 'json-summary'] },
   },
 });

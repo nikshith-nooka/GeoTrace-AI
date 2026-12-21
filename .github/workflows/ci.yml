@@ -44,8 +44,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Unit tests (including the intro guard, tests/intro.test.ts)
-        run: npx vitest run
+      - name: Unit tests with coverage (including the intro guard, tests/intro.test.ts)
+        run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=junit/unit.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: junit-unit
+          path: |
+            junit/
+            coverage/coverage-summary.json
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Ledger colour checks
         run: python3 scripts/ledger_contrast.py
 
@@ -110,15 +119,24 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
+          key: playwright-all-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium, Firefox and WebKit
         if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Install Chromium's system libraries
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Install the browsers' system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - name: End-to-end tests under ${{ env.BASE_PATH }} (desktop and Pixel 7, public services stubbed)
+        run: npx playwright install-deps chromium firefox webkit
+      - name: End-to-end tests under ${{ env.BASE_PATH }} (desktop Chrome, Pixel 7, Firefox, WebKit iPhone 15; public services stubbed)
         run: npx playwright test
+        env:
+          BROWSERS: all
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: junit-e2e
+          path: junit/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Keep the report when a test fails
         if: failure()
         uses: actions/upload-artifact@v7
