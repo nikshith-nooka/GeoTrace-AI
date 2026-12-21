@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/ui';
 import metrics from '../ml/reports/metrics.json';
 import chat from '../ml/reports/chat.json';
+import { helpFor, NOT_KNOWN, REPORT_URL } from '../services/help';
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const PHOTO = (['commons', 'sapid'] as const).map(s => ({ s, ...metrics.test[s] }));
@@ -18,6 +19,24 @@ const SOURCES: [string, string, string, string][] = [
   ['WHO air quality guidelines (2021)', 'https://www.who.int/publications/i/item/9789240034228', 'Guideline levels for each pollutant', 'Cited'],
 ];
 
+/** Questions about using the app, answered on the device from written help (services/help.ts). */
+const AppHelp: React.FC = () => {
+  const [q, setQ] = useState('');
+  const [reply, setReply] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="help-h" className="space-y-3">
+      <h2 id="help-h" className="h-section">Questions about the app</h2>
+      <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (q.trim()) setReply(helpFor(q)?.answer ?? NOT_KNOWN); }}>
+        <label htmlFor="help-q" className="sr-only">Your question about GeoTrace</label>
+        <input id="help-q" value={q} maxLength={200} onChange={e => setQ(e.target.value)} placeholder="For example: does it work offline?" className="field flex-1" autoComplete="off" />
+        <button type="submit" disabled={!q.trim()} className="btn btn-primary">Ask</button>
+      </form>
+      {reply && <p role="status" className="rounded-card border border-line bg-sunken px-4 py-3 text-[15px]">{reply}</p>}
+      <p className="hint">Answers come from this app's own help text, on your device (works offline). <a className="link" href={REPORT_URL} target="_blank" rel="noreferrer">Report a problem</a></p>
+    </section>
+  );
+};
+
 /** What GeoTrace is, where every number comes from, and its limits. */
 const AboutPage: React.FC = () => (
   <>
@@ -28,6 +47,7 @@ const AboutPage: React.FC = () => (
         <p>Every air number comes from the Copernicus Atmosphere Monitoring Service model, fetched live through Open-Meteo. Categories, colours and advice follow the US EPA AQI; "above guideline" means above the WHO 2021 level. Nothing is made up: when a service does not answer, the screen says so.</p>
         <p>The photo haze check and the chat run on your device. No language model or chatbot is used anywhere, and no answer is generated text: every reply is written by people or built by rules from live data.</p>
       </section>
+      <AppHelp />
       <section aria-labelledby="ai-h" className="space-y-3">
         <h2 id="ai-h" className="h-section">Where each answer comes from</h2>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="ai-h"><table className="data-table w-full text-[15px] min-w-[36rem]">

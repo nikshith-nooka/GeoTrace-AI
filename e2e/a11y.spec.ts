@@ -23,3 +23,17 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 }
+
+test('the About page answers questions about the app, also offline, with a Report a problem link', async ({ page, context }) => {
+  await asGuest(page);
+  await open(page, '/about');
+  await context.setOffline(true);
+  await page.getByLabel('Your question about GeoTrace').fill('How do I delete my data?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Your data' })).toBeVisible();
+  await page.getByLabel('Your question about GeoTrace').fill('<script>document.title=1</script> capital of France');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'I can only answer questions about using GeoTrace' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', 'https://github.com/nikshith-nooka/GeoTrace-AI/issues/new');
+  await context.setOffline(false);
+});
