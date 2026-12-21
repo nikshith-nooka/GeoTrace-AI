@@ -58,7 +58,7 @@ Every number below comes from a script, test or report in this repository, or a 
 | What | Result | Evidence |
 |---|---|---|
 | Ask: right note first, unseen test questions | 90.0% (27/30), right note in the top 3: 93.3%, off-topic turned away 6/7 | [MODEL_CARD_CHAT.md](MODEL_CARD_CHAT.md), [ml/reports/chat.json](ml/reports/chat.json) |
-| Ask: everyday questions, kept-aside half, right answer overall | 80.8% before, 96.2% after the V2.2 changes (that half has since been seen while tuning) | [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json), `scripts/eval_chat_realistic.ts` |
+| Ask: everyday questions, kept-aside half, right answer | 80.8% before, 96.2% after the V2.2 changes on the 26 note questions; 80.0% → 93.3% on all 30 including routed ones (that half has since been seen while tuning) | [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json), `scripts/eval_chat_realistic.ts` |
 | Photo check accuracy | 90.7% on visible haze vs blue sky (97 photos); 69.0% on Good vs Moderate-or-worse air (100 photos), so it is always shown as an estimate. On SAPID always answering "hazy" scores 83.0%, more than the model (macro-F1 0.45 vs 0.59) | [MODEL_CARD_HAZE.md](MODEL_CARD_HAZE.md), [ml/reports/haze.json](ml/reports/haze.json), [ml/reports/metrics.json](ml/reports/metrics.json) |
 | Requests in a fixed 11-step session | 19 instead of 24 after the shared cache | [cache-before](docs/reports/cache-before.json), [cache-after](docs/reports/cache-after.json), `scripts/measure_cache.ts` |
 | Nearby places found, 20 cities | 17 of 20 (all from the Nominatim fallback; the Overpass servers were down), median 10.3 s | [docs/reports/places.json](docs/reports/places.json), `scripts/places_check.ts` |
@@ -327,12 +327,12 @@ Routing (safety, live questions, place names, forecasts): 20/20 written cases.
 
 A second set of 60 everyday questions labelled with the expected note or route (`scripts/eval_chat_realistic.ts`, [before](ml/reports/chat_realistic-before.json), [after](ml/reports/chat_realistic-after.json)), half used to tune the wording rules and half kept aside:
 
-| Split | Right note first | In top 3 | Right answer overall |
-|---|---|---|---|
-| tuning half, before | 84% | 92% | 64% |
-| tuning half, after | 96% | 100% | 96% |
-| kept-aside half, before | 96.2% | 96.2% | 80.8% |
-| kept-aside half, after | 100% | 100% | 96.2% |
+| Split | Right note first | In top 3 | Right answer (note questions) | Right answer overall (incl. routed) |
+|---|---|---|---|---|
+| tuning half, before | 84% | 92% | 64% | 70.0% |
+| tuning half, after | 96% | 100% | 96% | 96.7% |
+| kept-aside half, before | 96.2% | 96.2% | 80.8% | 80.0% |
+| kept-aside half, after | 100% | 100% | 96.2% | 93.3% |
 
 A second round of general fixes (outdoor plans for a place go to the live answer, "WHO" and "EPA" are spelled out before matching, place names no longer swallow phrases like "a run when...") was measured on the same set ([before](ml/reports/chat_realistic-v23-before.json), [after](ml/reports/chat_realistic-v23-after.json)). The kept-aside half went from 93.3% to 100% right answers overall (routing 3/4 to 4/4); the tuning half stayed at 96.7%. **The kept-aside half has now been seen while tuning**, so it is no longer an unseen test. The one remaining miss, "what does an aqi of 60 mean" getting the general AQI note, is fixed in V2.5 by a rule that sends a question about one AQI value to its band's note (51 to 100 Moderate, 151 to 200 Unhealthy, above 200 Hazardous). The first set above is unchanged (test 90.0% first, 93.3% top 3, 6/7 off-topic, 20/20 routing). A small language model (Qwen2.5-0.5B, 8-bit) was tried first: it made up AQI values, called AQI 160 safe, gave wrong WHO levels, told a user "Yes, you do have asthma" and missed an emergency. So the chat uses retrieval and written safety rules.
 
