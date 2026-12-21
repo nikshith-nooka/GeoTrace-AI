@@ -8,7 +8,7 @@ The production build carries this policy as a `<meta http-equiv="Content-Securit
 |---|---|---|
 | `default-src` | `'self'` | Anything not listed below may only come from this site |
 | `script-src` | `'self' 'wasm-unsafe-eval' blob:` and one `sha256-` hash | App code; the on-device models run as WebAssembly; the model runtime starts a helper from a `blob:` URL; the hash allows the one inline script in `index.html` (it sets the theme before first paint) and nothing else |
-| `style-src` | `'self' 'unsafe-inline'` | React and the charts set `style` attributes |
+| `style-src` | `'self'` plus the SHA-256 of three small `<style>` blocks the globe libraries inject | React and the charts set styles through the DOM, which CSP does not block; no `'unsafe-inline'` (ZAP 10055) |
 | `img-src` | `'self' data: blob: https://server.arcgisonline.com` | Bundled images, chart and globe canvases, Esri satellite tiles |
 | `connect-src` | `'self' data: blob:` and the seven services below | Only the services the app calls |
 | `font-src` | `'self' data:` | Bundled fonts |

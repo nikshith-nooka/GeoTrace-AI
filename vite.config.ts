@@ -11,13 +11,22 @@ const CONNECT = [
   'https://air-quality-api.open-meteo.com', 'https://geocoding-api.open-meteo.com', 'https://nominatim.openstreetmap.org',
   'https://overpass-api.de', 'https://overpass.private.coffee', 'https://overpass.kumi.systems', 'https://server.arcgisonline.com',
 ];
+const GLOBE_STYLES = [
+  "'sha256-9xjtvxMT1ApHlgn9ohbh2FNfvK5Tqtzy94BjfXBeMSY='", // .float-tooltip-kap
+  "'sha256-yfc2FhpkFR0EAy3T+zDsaAFGXSP9B3ELNvaJKDzNhkk='", // .scene-nav-info
+  "'sha256-GRFgt45UbKYCV14/Fqy6H9EB3zlAwSnH4xbsYt03Q6M='", // .scene-container .clickable
+  "'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='", // the empty <style> style-inject adds before its text (seen on touch devices)
+];
 export function csp(inlineScripts: string[]): string {
   const hashes = inlineScripts.map(s => `'sha256-${createHash('sha256').update(s).digest('base64')}'`);
   return [
     "default-src 'self'",
     // blob: the on-device model runtime starts its helper from a blob URL
     `script-src 'self' 'wasm-unsafe-eval' blob: ${hashes.join(' ')}`.trim(),
-    "style-src 'self' 'unsafe-inline'", // React and the charts set style attributes
+    // React and the charts set styles through the DOM (not governed by CSP), so no 'unsafe-inline'. The globe's three
+    // libraries inject one small <style> each (float-tooltip, three-render-objects); they are allowed by hash. A
+    // dependency update that changes them fails the smoke and end-to-end tests with a CSP violation on /map.
+    `style-src 'self' ${GLOBE_STYLES.join(' ')}`,
     "img-src 'self' data: blob: https://server.arcgisonline.com",
     `connect-src 'self' data: blob: ${CONNECT.join(' ')}`,
     "font-src 'self' data:",
