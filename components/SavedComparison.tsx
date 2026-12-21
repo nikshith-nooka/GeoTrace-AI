@@ -38,7 +38,7 @@ const SavedComparison: React.FC<{ places: SavedPlace[] }> = ({ places }) => {
   return (
     <div className="space-y-5">
       <StaleNote at={state.at} stale={state.stale} onRetry={load} />
-      <div className="panel overflow-x-auto">
+      <div className="panel overflow-x-auto" tabIndex={0} role="region" aria-label="Comparison table">
         <table className="data-table w-full text-[15px] tabular">
           <caption className="sr-only">Your saved places now and over the last 30 days</caption>
           <thead><tr><th className="pl-4">Place</th><th>Now</th><th>30-day average</th><th>Good days</th><th className="pr-4">Worst day</th></tr></thead>

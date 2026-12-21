@@ -86,7 +86,7 @@ const ComparePage: React.FC = () => {
       {places.length >= 2 && (
         <div className="mt-8 space-y-6">
           {freshness && <StaleNote at={freshness.fetchedAt} stale onRetry={load} />}
-          <section aria-labelledby="c-now" className="panel overflow-x-auto">
+          <section aria-labelledby="c-now" className="panel overflow-x-auto" tabIndex={0}>
             <h2 id="c-now" className="h-section px-4 pt-4 pb-2">Now</h2>
             <table className="data-table w-full text-[15px] tabular">
               <thead><tr><th className="pl-4">Place</th><th>US AQI</th><th className="pr-4">Reading</th></tr></thead>
@@ -126,7 +126,7 @@ const ComparePage: React.FC = () => {
             )}
           </section>
 
-          <section aria-labelledby="c-poll" className="panel overflow-x-auto">
+          <section aria-labelledby="c-poll" className="panel overflow-x-auto" tabIndex={0}>
             <h2 id="c-poll" className="h-section px-4 pt-4 pb-2">Pollutants now</h2>
             <table className="data-table w-full text-[15px] tabular">
               <thead><tr><th className="pl-4">Pollutant</th>{places.map(p => <th key={p.name + p.lat}>{short(p)}</th>)}<th className="pr-4">WHO guideline</th></tr></thead>

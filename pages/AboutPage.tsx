@@ -30,7 +30,7 @@ const AboutPage: React.FC = () => (
       </section>
       <section aria-labelledby="ai-h" className="space-y-3">
         <h2 id="ai-h" className="h-section">Where each answer comes from</h2>
-        <div className="overflow-x-auto"><table className="data-table w-full text-[15px] min-w-[36rem]">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="ai-h"><table className="data-table w-full text-[15px] min-w-[36rem]">
           <thead><tr><th>Screen</th><th>Source label you see</th><th>What it is</th></tr></thead>
           <tbody>
             <tr><td className="font-semibold">Photo check</td><td>Trained model</td><td>A logistic-regression head we trained (<code>ml/train.py</code>) on features from DINOv2-small, a pretrained image encoder. Trained and tested on real photos: SAPID (Mendeley Data, CC BY 4.0) and hand-checked Wikimedia Commons photos.</td></tr>
@@ -44,7 +44,7 @@ const AboutPage: React.FC = () => (
       <section aria-labelledby="test-h" className="space-y-3">
         <h2 id="test-h" className="h-section">How well the photo check does</h2>
         <p>Test photos it never saw in training (<code>ml/reports/metrics.json</code>, {metrics.date}). Majority is always answering "{metrics.majority_label}"; colour statistics is a simple model on 12 colour and brightness numbers.</p>
-        <div className="overflow-x-auto"><table className="data-table w-full text-[15px] min-w-[36rem]">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="test-h"><table className="data-table w-full text-[15px] min-w-[36rem]">
           <thead><tr><th>Test photos</th><th>Majority</th><th>Colour statistics</th><th>Shipped model</th></tr></thead>
           <tbody>{PHOTO.map(t => (
             <tr key={t.s}>
@@ -71,7 +71,7 @@ const AboutPage: React.FC = () => (
       </section>
       <section aria-labelledby="src-h">
         <h2 id="src-h" className="h-section mb-3">Data sources and licences</h2>
-        <div className="overflow-x-auto"><table className="data-table w-full text-[15px] min-w-[36rem]">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="src-h"><table className="data-table w-full text-[15px] min-w-[36rem]">
           <thead><tr><th>Source</th><th>Used for</th><th>Licence and terms</th></tr></thead>
           <tbody>{SOURCES.map(([name, url, use, lic]) => <tr key={name}><td><a className="link font-semibold" href={url} target="_blank" rel="noreferrer">{name}</a></td><td>{use}</td><td className="text-muted">{lic}</td></tr>)}</tbody>
         </table></div>
