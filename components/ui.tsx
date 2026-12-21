@@ -124,7 +124,7 @@ export const HourBars: React.FC<{ hours: { time: string; aqi: number }[]; clock:
   const top = Math.max(150, ...hours.map(h => h.aqi));
   const every = hours.length > 12 ? 6 : 3;
   return (
-    <figure>
+    <figure className="overflow-x-clip">{/* hover labels of the edge hours must not widen a 320 px screen */}
       <figcaption className="sr-only">{label}</figcaption>
       <ol className="flex items-end gap-[3px] h-32" aria-label={label}>
         {hours.map((h, i) => (

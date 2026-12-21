@@ -58,7 +58,7 @@ const YourDataPage: React.FC = () => {
         <p className="hint max-w-prose">Download gives you all of the above as a JSON file. Delete removes all of it from this browser.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={download} className="btn btn-secondary"><DownloadIcon className="w-4 h-4" />Download my data</button>
-          {!confirm && <button onClick={() => { setConfirm(true); setDone(false); }} className="btn btn-secondary text-danger"><TrashIcon className="w-4 h-4" />Delete all GeoTrace data in this browser</button>}
+          {!confirm && <button onClick={() => { setConfirm(true); setDone(false); }} className="btn btn-secondary text-danger whitespace-normal h-auto min-h-11 py-2"><TrashIcon className="w-4 h-4" />Delete all GeoTrace data in this browser</button>}
         </div>
         {confirm && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-line p-4">

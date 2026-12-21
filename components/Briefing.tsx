@@ -41,9 +41,9 @@ export const Briefing: React.FC = () => {
           <h2 id="brief-h" className="h-section">Your briefing</h2>
           <p className="text-muted text-[15px]">Today's cleanest and worst hours for your places, from the live forecast.</p>
         </div>
-        <label className="flex items-center gap-2 text-[15px]">
+        <label className="flex flex-wrap items-center gap-2 text-[15px] max-w-full">
           <span className="text-muted">Outdoors I usually</span>
-          <select value={profile.activity ?? ''} onChange={e => saveProfile({ activity: (e.target.value || null) as Activity | null })} className="field h-10 w-auto pr-8">
+          <select value={profile.activity ?? ''} onChange={e => saveProfile({ activity: (e.target.value || null) as Activity | null })} className="field h-10 w-auto max-w-full pr-8">
             <option value="">Choose an activity</option>
             {ACTIVITIES.map(a => <option key={a.id} value={a.id}>{a.label.toLowerCase()}</option>)}
           </select>

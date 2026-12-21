@@ -48,3 +48,19 @@ test('menu links change the address @key', async ({ page, isMobile }) => {
   await go(page, '/settings');
   await expect(page).toHaveTitle('Settings · GeoTrace');
 });
+
+test('no screen is wider than a 320 px phone (Galaxy S9+)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 320, height: 658 });
+  await asGuest(page);
+  await open(page, '/dashboard');
+  const wide: string[] = [];
+  for (const path of ['/dashboard', '/search', '/saved', '/data', '/rankings', '/compare', '/guides', '/guides/pm25', '/photo', '/ask', '/profile', '/settings', '/about', '/more', '/your-data']) {
+    await go(page, path);
+    await page.locator('h1').first().waitFor();
+    await page.waitForTimeout(800);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (over > 1) wide.push(`${path}: ${over}px`);
+  }
+  expect(wide).toEqual([]);
+});
