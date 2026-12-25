@@ -63,6 +63,13 @@ Every number below comes from a script, test or report in this repository, or a 
 | Lighthouse, mobile, live site | `/dashboard`: performance 97, accessibility 100, best practices 96, SEO 100, LCP 2.1 s, CLS 0.003. Best practices loses 4 points for the protected intro's 10 px text | Manual run, 21 December 2026 (`npx lighthouse@12`, no report file) |
 | Security scan | OWASP ZAP baseline on the live site: 0 high, 0 medium after the 21 December 2026 fixes (one low left: no Cross-Origin-Embedder-Policy, which would block the Esri pictures) | [docs/security.md](docs/security.md) |
 
+The photo check against two baselines on the same test photos ([ml/reports/metrics.json](ml/reports/metrics.json)). Majority = always answer "hazy"; colour statistics = logistic regression on 12 colour and brightness numbers:
+
+| Test set | Photos | Majority | Colour statistics | Shipped model |
+|---|---|---|---|---|
+| Wikimedia Commons, visible haze vs blue sky | 97 | 46.4% (F1 0.32) | 78.3% (F1 0.78) | 90.7% (F1 0.91) |
+| SAPID, Good vs Moderate or worse | 100 | 83.0% (F1 0.45) | 38.0% (F1 0.34) | 69.0% (F1 0.59) |
+
 Caveats that matter:
 
 - The photo check cannot reliably tell Good from Moderate air. On the SAPID test set, always answering "hazy" has higher accuracy than the model, so the app always shows an estimate and points to the live AQI.
